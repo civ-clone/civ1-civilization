@@ -355,5 +355,10 @@ describe('Civ1 personalities, by place against by trait', (): void => {
         (place: TraitPlace): boolean => place.traitType() === Leaning
       )
     );
+    traitRegistry.unregister(
+      ...traitRegistry.filter(
+        (trait: Trait): boolean => trait instanceof Leaning
+      )
+    );
   });
 });
