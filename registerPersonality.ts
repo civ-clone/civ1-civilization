@@ -5,14 +5,11 @@
 //  (Friendly to Aggressive), Policy (Perfectionist to Expansionist) and Ideology (Militaristic to Civilized). Every
 //  rule here comes from one place its AI reads them, or from a decision taken where it departs from them.
 import {
-  Aggressive,
-  Civilized,
-  Expansionist,
-  Friendly,
-  Militaristic,
-  NormalMilitarism,
-  Perfectionist,
-} from './Traits';
+  AggressionScale,
+  DevelopmentScale,
+  MilitarismScale,
+} from '@civ-clone/core-civilization/LeaderScale';
+import { Civilized, Friendly, NormalMilitarism } from './Traits';
 import {
   Computers,
   FusionPower,
@@ -51,6 +48,9 @@ import Wonder from '@civ-clone/core-wonder/Wonder';
 import Worker from '@civ-clone/base-unit-type-worker/Worker';
 import advanceGrades from './AdvanceGrades';
 import { hasTrait } from '@civ-clone/core-unit/traits';
+import between, {
+  placeReader,
+} from '@civ-clone/base-leader-personality/lib/byPlace';
 import leaderHas from '@civ-clone/base-leader-personality/lib/leaderHas';
 
 const isImprovement = (item: object): boolean =>
@@ -79,12 +79,6 @@ const gradesByAdvance = new Map<typeof Advance, [number, number]>(
   ])
 );
 
-// Ideology: 1 for a Civilized leader, −1 for a Militaristic one, 0 for the rest, who have no rule.
-const ideologies: [typeof Trait, number][] = [
-  [Civilized, 1],
-  [Militaristic, -1],
-];
-
 const productiveAndClean = [Recycling, NuclearPower] as (typeof Advance)[];
 
 /**
@@ -96,24 +90,24 @@ export const personalityRules = (
   ruleRegistry?: RuleRegistry
 ): Rule[] => {
   const has = <C extends [Player, ...any[]]>(TraitType: typeof Trait) =>
-    leaderHas<C>(traitRegistry, TraitType);
+      leaderHas<C>(traitRegistry, TraitType),
+    place = placeReader(traitRegistry),
+    // Each of v474.05's three numbers, from where the leader stands on its scale: −1, 0 or 1 for the original's
+    //  leaders, and anywhere between for a leader who stands between two of them (civ-clone/web-renderer#2361).
+    //  Ideology is the militarism scale turned round, 1 for a Civilized leader; `0 -` so that the middle is 0, not −0.
+    ideology = (player: Player): number => 0 - place(player, MilitarismScale),
+    mood = (player: Player): number => place(player, AggressionScale),
+    policy = (player: Player): number => place(player, DevelopmentScale);
 
   return [
     // Rates: science is Ideology + (10 − luxuries) / 2, and starts at Ideology + 3 (`Segment_1ade.cs` `F0_1ade_0006`,
     //  `StartGameMenu.cs` ~L555).
-    ...ideologies.map(
-      ([TraitType, ideology]) =>
-        new ScienceBias(has(TraitType), new Effect(() => ideology))
-    ),
+    new ScienceBias(new Effect((player: Player): number => ideology(player))),
 
     // The Republic: each attacking unit away from its city counts 7 − Ideology against it, 5 − Ideology with a
     //  Marketplace (`CityWorker.cs` ~L1978).
-    ...ideologies.map(
-      ([TraitType, ideology]) =>
-        new MilitaryUnhappinessTolerance(
-          has(TraitType),
-          new Effect(() => ideology)
-        )
+    new MilitaryUnhappinessTolerance(
+      new Effect((player: Player): number => ideology(player))
     ),
 
     // When science stops. v474.05 stops every AI's science at Robotics. Here Robotics is only where the shortest list
@@ -125,6 +119,7 @@ export const personalityRules = (
     //  - a Friendly mood adds Recycling and Nuclear Power, even to a Militaristic leader;
     //  - an Aggressive mood, and a leader's policy, add nothing.
     // Future Technology (civ-clone/web-renderer#128) is never wanted.
+    // These still go by the leader's traits: two lists can't be blended as two numbers can.
     new WantedAdvances(new Effect(() => [Robotics] as (typeof Advance)[])),
     new WantedAdvances(
       has(NormalMilitarism),
@@ -153,11 +148,13 @@ export const personalityRules = (
     //  Ideology scales them as v474.05's production menu does, where Settlers score 6 − Ideology against 16 for
     //  other units and the lowest score is built (`Segment_1ade.cs` `F0_1ade_0421`): 6/5 for a Civilized leader,
     //  6/7 for a Militaristic one.
-    new Expansion(has(Perfectionist), new Effect(() => 1 / 3)),
-    new Expansion(has(Expansionist), new Effect(() => 5 / 3)),
-    ...ideologies.map(
-      ([TraitType, ideology]) =>
-        new Expansion(has(TraitType), new Effect(() => 6 / (6 - ideology)))
+    new Expansion(
+      new Effect((player: Player): number =>
+        between(policy(player), 1 / 3, 1, 5 / 3)
+      )
+    ),
+    new Expansion(
+      new Effect((player: Player): number => 6 / (6 - ideology(player)))
     ),
 
     // Improvements. v474.05's production menu multiplies an improvement's score by 3 / (Ideology + 3), and builds
@@ -166,18 +163,14 @@ export const personalityRules = (
     //  together, but here a unit a computer player needs outscores any improvement it doesn't by far more than 4/3,
     //  so the lean only showed once units leant too (civ-clone/web-renderer#378). Settlers (`Expansion`), Diplomats
     //  and Caravans aren't scaled.
-    ...ideologies.map(
-      ([TraitType, ideology]) =>
-        new BuildWeight(
-          has(TraitType),
-          new Effect((player: Player, item: object): number =>
-            isImprovement(item)
-              ? (ideology + 3) / 3
-              : isMilitary(item, ruleRegistry)
-              ? (3 - ideology) / 3
-              : 1
-          )
-        )
+    new BuildWeight(
+      new Effect((player: Player, item: object): number =>
+        isImprovement(item)
+          ? (ideology(player) + 3) / 3
+          : isMilitary(item, ruleRegistry)
+          ? (3 - ideology(player)) / 3
+          : 1
+      )
     ),
 
     // Research: v474.05 grades each advance `base` + Ideology × `ideology` (`AdvanceGrades`).
@@ -187,52 +180,55 @@ export const personalityRules = (
           gradesByAdvance.get(AdvanceType)?.[0] ?? 0
       )
     ),
-    ...ideologies.map(
-      ([TraitType, ideology]) =>
-        new AdvanceGrade(
-          has(TraitType),
-          new Effect(
-            (player: Player, AdvanceType: typeof Advance): number =>
-              ideology * (gradesByAdvance.get(AdvanceType)?.[1] ?? 0)
-          )
-        )
+    new AdvanceGrade(
+      new Effect(
+        (player: Player, AdvanceType: typeof Advance): number =>
+          ideology(player) * (gradesByAdvance.get(AdvanceType)?.[1] ?? 0)
+      )
     ),
 
     // Attacking. v474.05 reads Mood where it weighs up war and peace in a parley (`MeetWithKing.cs` ~L567,
     //  `Segment_2517.cs` ~L1197), where an Aggressive leader feels the stronger and a Friendly one the weaker. Here
     //  the same comparison of strength decides both attacks and parleys (`shouldAttack`), so Mood scales a leader's
     //  view of its own: by 1.25 if Aggressive, 0.9 if Friendly.
-    new AttackConfidence(has(Aggressive), new Effect(() => 1.25)),
-    new AttackConfidence(has(Friendly), new Effect(() => 0.9)),
+    new AttackConfidence(
+      new Effect((player: Player): number =>
+        between(mood(player), 0.9, 1, 1.25)
+      )
+    ),
 
     // Settling overseas: an Expansionist leader sends half its city founders overseas once its landmass is filling up
     //  (civ-clone/web-renderer#374, Dom); the others, like everyone else's, go once it's full.
-    new OverseasSettlers(has(Expansionist), new Effect(() => 0.5)),
+    //  A leader part of the way to Expansionist sends that part of the half.
+    new OverseasSettlers(
+      new Effect((player: Player): number => between(policy(player), 0, 0, 0.5))
+    ),
 
     // The army. v474.05 builds units by its continent's strategy, and personality only touches Settlers and
     //  improvements. Here Ideology also sizes the army by the situation (civ-clone/web-renderer#424): a Militaristic
     //  leader keeps twice the attackers while it has a weaker rival in reach, and a Civilized leader half as many while
     //  it has none.
     new ArmySize(
-      has(Militaristic),
       new Effect((player: Player, rival: Player | null): number =>
-        rival === null ? 1 : 2
-      )
-    ),
-    new ArmySize(
-      has(Civilized),
-      new Effect((player: Player, rival: Player | null): number =>
-        rival === null ? 0.5 : 1
+        rival === null
+          ? between(ideology(player), 1, 1, 0.5)
+          : between(ideology(player), 2, 1, 1)
       )
     ),
 
     // Pollution. v474.05's AI cleans up pollution it finds under a worker (`AIEngine.cs` ~L1330), whatever the leader.
     //  Here the leader decides how keen it is (civ-clone/web-renderer#366): Civilized leaders by 1.5 and Friendly ones
     //  by 1.25, Militaristic and Aggressive ones by 0.75.
-    new PollutionConcern(has(Civilized), new Effect(() => 1.5)),
-    new PollutionConcern(has(Friendly), new Effect(() => 1.25)),
-    new PollutionConcern(has(Militaristic), new Effect(() => 0.75)),
-    new PollutionConcern(has(Aggressive), new Effect(() => 0.75)),
+    new PollutionConcern(
+      new Effect((player: Player): number =>
+        between(ideology(player), 0.75, 1, 1.5)
+      )
+    ),
+    new PollutionConcern(
+      new Effect((player: Player): number =>
+        between(mood(player), 1.25, 1, 0.75)
+      )
+    ),
   ];
 };
 
