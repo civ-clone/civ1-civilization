@@ -1,3 +1,9 @@
+import {
+  ArmyScale,
+  BoldnessScale,
+  LearningScale,
+  StewardshipScale,
+} from '@civ-clone/base-leader-personality/Scales';
 import * as Advances from '@civ-clone/civ1-science/Advances';
 import {
   AbrahamLincoln,
@@ -457,6 +463,57 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
 
     expect(product(own, Expansion, player)).closeTo(1 + 0.4 * (2 / 3), 1e-9);
     expect(sum(own, OverseasSettlers, player)).closeTo(0.2, 1e-9);
+
+    personalityRegistry.unregister(personality);
+  });
+  it('moves one behaviour alone by a place on its own scale', (): void => {
+    const player = playerFor(GenghisKhan),
+      personality = personalityRegistry.forPlayer(player);
+
+    // Scholarly, and Militaristic in everything else.
+    personality.setPlace(LearningScale, 1);
+
+    expect(sum(own, ScienceBias, player)).equal(1);
+    expect(sum(own, AdvanceGrade, player, Gunpowder)).not.equal(
+      sum(own, AdvanceGrade, genghisKhan, Gunpowder)
+    );
+    expect(sum(own, MilitaryUnhappinessTolerance, player)).equal(
+      sum(own, MilitaryUnhappinessTolerance, genghisKhan)
+    );
+    expect(product(own, BuildWeight, player, Temple)).equal(
+      product(own, BuildWeight, genghisKhan, Temple)
+    );
+    expect(product(own, ArmySize, player, gandhi)).equal(2);
+
+    // A small army and little faith in it, whatever its leader's.
+    personality.setPlace(ArmyScale, -1);
+    personality.setPlace(BoldnessScale, -1);
+
+    expect(product(own, ArmySize, player, null)).equal(0.5);
+    expect(product(own, ArmySize, player, gandhi)).equal(1);
+    expect(product(own, AttackConfidence, player, gandhi)).equal(0.9);
+
+    personalityRegistry.unregister(personality);
+  });
+
+  it('goes by a place on the stewardship scale alone, once a player has one', (): void => {
+    const player = playerFor(GenghisKhan),
+      personality = personalityRegistry.forPlayer(player);
+
+    // Militaristic and Aggressive: 0.75 × 0.75.
+    expect(product(own, PollutionConcern, player)).equal(0.5625);
+
+    (
+      [
+        [-1, 0.5625],
+        [0, 1],
+        [1, 1.875],
+      ] as [number, number][]
+    ).forEach(([place, concern]) => {
+      personality.setPlace(StewardshipScale, place);
+
+      expect(product(own, PollutionConcern, player)).equal(concern);
+    });
 
     personalityRegistry.unregister(personality);
   });
