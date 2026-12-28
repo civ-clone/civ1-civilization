@@ -50,7 +50,12 @@ import { isMilitary, personalityRules } from '../registerPersonality';
 import { personalityRules as personalityRulesByTrait } from './lib/personalityByTrait';
 import ArmySize from '@civ-clone/base-leader-personality/Rules/Player/ArmySize';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
-import { DevelopmentScale } from '@civ-clone/core-civilization/LeaderScale';
+import {
+  AggressionScale,
+  DevelopmentScale,
+  MilitarismScale,
+} from '@civ-clone/core-civilization/LeaderScale';
+import { PersonalityRegistry } from '@civ-clone/base-leader-personality/Personality';
 import Trait from '@civ-clone/core-civilization/Trait';
 import TraitPlace from '@civ-clone/core-civilization/TraitPlace';
 import { instance as traitPlaceRegistryInstance } from '@civ-clone/core-civilization/TraitPlaceRegistry';
@@ -360,5 +365,99 @@ describe('Civ1 personalities, by place against by trait', (): void => {
         (trait: Trait): boolean => trait instanceof Leaning
       )
     );
+  });
+});
+
+describe('Civ1 personalities, for a player with places of their own', (): void => {
+  const personalityRegistry = new PersonalityRegistry(),
+    own = new RuleRegistry();
+
+  own.register(
+    ...personalityRules(traitRegistry, own, personalityRegistry),
+    ...unitTraits('civ1-civilization:test/unit/trait', Settlers, Terraforms),
+    ...unitTraits('civ1-civilization:test/unit/trait', Caravan, NonCombatant)
+  );
+
+  it('plays them by their places, whoever leads them', (): void => {
+    // Genghis Khan's civilization, played as Gandhi would: Friendly, Perfectionist, normal militarism.
+    const player = playerFor(GenghisKhan),
+      personality = personalityRegistry.forPlayer(player);
+
+    personality.setPlace(AggressionScale, -1);
+    personality.setPlace(DevelopmentScale, -1);
+    personality.setPlace(MilitarismScale, 0);
+
+    (
+      [
+        [ScienceBias, sum, []],
+        [MilitaryUnhappinessTolerance, sum, []],
+        [Expansion, product, []],
+        [OverseasSettlers, sum, []],
+        [PollutionConcern, product, []],
+        [BuildWeight, product, [Temple]],
+        [BuildWeight, product, [Militia]],
+        [AdvanceGrade, sum, [Gunpowder]],
+      ] as [any, typeof sum, any[]][]
+    ).forEach(([RuleType, combine, args]) =>
+      expect(combine(own, RuleType, player, ...args), RuleType.name).equal(
+        combine(own, RuleType, gandhi, ...args)
+      )
+    );
+    expect(product(own, AttackConfidence, player, gandhi)).equal(
+      product(own, AttackConfidence, gandhi, player)
+    );
+    expect(union(own, WantedAdvances, player)).to.have.members(
+      union(own, WantedAdvances, gandhi)!
+    );
+    // The rules given no personalities know nothing of it.
+    expect(product(ruleRegistry, Expansion, player)).equal(
+      product(ruleRegistry, Expansion, genghisKhan)
+    );
+
+    personalityRegistry.unregister(personality);
+
+    expect(product(own, Expansion, player)).equal(
+      product(own, Expansion, genghisKhan)
+    );
+  });
+
+  it('wants the advances of the trait nearest their place', (): void => {
+    const player = playerFor(GenghisKhan),
+      personality = personalityRegistry.forPlayer(player);
+
+    // Militaristic, as their leader: Robotics alone.
+    personality.setPlace(AggressionScale, 1);
+    expect(union(own, WantedAdvances, player)).to.have.members([Robotics]);
+
+    // Nearer normal militarism than either end.
+    personality.setPlace(MilitarismScale, 0.4);
+    expect(union(own, WantedAdvances, player)).to.have.members([
+      Robotics,
+      Recycling,
+      NuclearPower,
+    ]);
+
+    // Nearer Civilized: the late Wonders' and the spaceship's advances, and not the middle's list.
+    personality.setPlace(MilitarismScale, -0.5);
+    expect(union(own, WantedAdvances, player)).to.include(Advances.SpaceFlight);
+    expect(union(own, WantedAdvances, player)).to.not.include(Recycling);
+
+    // Nearer Friendly adds the clean advances back.
+    personality.setPlace(AggressionScale, -0.6);
+    expect(union(own, WantedAdvances, player)).to.include(Recycling);
+
+    personalityRegistry.unregister(personality);
+  });
+
+  it('plays a place between two traits between them', (): void => {
+    const player = playerFor(MahatmaGandhi),
+      personality = personalityRegistry.forPlayer(player);
+
+    personality.setPlace(DevelopmentScale, 0.4);
+
+    expect(product(own, Expansion, player)).closeTo(1 + 0.4 * (2 / 3), 1e-9);
+    expect(sum(own, OverseasSettlers, player)).closeTo(0.2, 1e-9);
+
+    personalityRegistry.unregister(personality);
   });
 });

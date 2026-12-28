@@ -2,6 +2,7 @@ import { Game } from '@civ-clone/core-game';
 import Rule from '@civ-clone/core-rule/Rule';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import TraitRegistry from '@civ-clone/core-civilization/TraitRegistry';
+import { PersonalityRegistry } from '@civ-clone/base-leader-personality/Personality';
 export declare const isMilitary: (
   item: object,
   ruleRegistry?: RuleRegistry
@@ -12,7 +13,8 @@ export declare const isMilitary: (
  */
 export declare const personalityRules: (
   traitRegistry: TraitRegistry,
-  ruleRegistry?: RuleRegistry
+  ruleRegistry?: RuleRegistry,
+  personalityRegistry?: PersonalityRegistry
 ) => Rule[];
 export declare const register: (game: Game) => void;
 export default register;
