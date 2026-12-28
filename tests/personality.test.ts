@@ -47,6 +47,13 @@ import Worker from '@civ-clone/base-unit-type-worker/Worker';
 import advanceGrades from '../AdvanceGrades';
 import { expect } from 'chai';
 import { isMilitary, personalityRules } from '../registerPersonality';
+import { personalityRules as personalityRulesByTrait } from './lib/personalityByTrait';
+import ArmySize from '@civ-clone/base-leader-personality/Rules/Player/ArmySize';
+import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
+import { DevelopmentScale } from '@civ-clone/core-civilization/LeaderScale';
+import Trait from '@civ-clone/core-civilization/Trait';
+import TraitPlace from '@civ-clone/core-civilization/TraitPlace';
+import { instance as traitPlaceRegistryInstance } from '@civ-clone/core-civilization/TraitPlaceRegistry';
 import registerTraits from '../registerTraits';
 import NonCombatant from '@civ-clone/base-unit-trait-non-combatant/NonCombatant';
 import Terraforms from '@civ-clone/base-unit-trait-terraforms/Terraforms';
@@ -242,4 +249,116 @@ describe('Civ1 personalities', (): void => {
       expect(sum(ruleRegistry, ScienceBias, player)).equal(ideology);
     })
   );
+});
+
+// The rules read where a leader stands on each scale (civ-clone/web-renderer#2361). Every one of the original's
+//  leaders stands on whole steps, and must get the very number the rules written for each trait gave: `===`, not close.
+describe('Civ1 personalities, by place against by trait', (): void => {
+  const byTrait = new RuleRegistry();
+
+  byTrait.register(
+    ...personalityRulesByTrait(traitRegistry, byTrait),
+    ...unitTraits('civ1-civilization:test/unit/trait', Settlers, Terraforms),
+    ...unitTraits('civ1-civilization:test/unit/trait', Caravan, NonCombatant)
+  );
+
+  const leaderless = new Player();
+
+  leaderless.setCivilization(new Civilization());
+
+  const players: [string, Player][] = [
+      ...[
+        AbrahamLincoln,
+        AlexanderTheGreat,
+        ElizabethI,
+        FrederickTheGreat,
+        GenghisKhan,
+        Hammurabi,
+        JosephStalin,
+        JuliusCaesar,
+        MahatmaGandhi,
+        MaoZedong,
+        MoctezumaII,
+        NapoleonI,
+        RamessesII,
+        Shaka,
+      ].map((LeaderType): [string, Player] => [
+        LeaderType.name,
+        playerFor(LeaderType),
+      ]),
+      ['a player with no civilization', new Player()],
+      ['a player with no leader', leaderless],
+    ],
+    items = [Temple, Pyramids, Militia, Settlers, Caravan],
+    readings = (rules: RuleRegistry, player: Player): unknown[] => [
+      sum(rules, ScienceBias, player),
+      sum(rules, MilitaryUnhappinessTolerance, player),
+      product(rules, Expansion, player),
+      sum(rules, OverseasSettlers, player),
+      product(rules, AttackConfidence, player, genghisKhan),
+      product(rules, ArmySize, player, null),
+      product(rules, ArmySize, player, gandhi),
+      product(rules, PollutionConcern, player),
+      ...items.map((item) => product(rules, BuildWeight, player, item)),
+      ...Object.values(Advances).map((AdvanceType) =>
+        sum(rules, AdvanceGrade, player, AdvanceType)
+      ),
+      union(rules, WantedAdvances, player),
+    ];
+
+  players.forEach(([name, player]) =>
+    it(`plays ${name} exactly as the rules for each trait did`, (): void => {
+      const now = readings(ruleRegistry, player),
+        before = readings(byTrait, player);
+
+      expect(now.length).equal(before.length);
+      now.forEach((value, index) =>
+        Array.isArray(value)
+          ? expect(value).eql(before[index])
+          : expect(Object.is(value, before[index]) || value === before[index])
+              .true
+      );
+      // No −0 either, which `===` lets through.
+      now.forEach((value) => expect(Object.is(value, -0)).false);
+    })
+  );
+
+  it('plays a leader who stands between two traits between them', (): void => {
+    class Leaning extends Trait {
+      constructor(LeaderType: typeof Leader) {
+        super(LeaderType, 0);
+      }
+    }
+    class LeaningLeader extends Leader {}
+
+    traitRegistry.register(new Leaning(LeaningLeader));
+    traitPlaceRegistryInstance.register(
+      new TraitPlace(Leaning, DevelopmentScale, 0.4)
+    );
+
+    const leaning = playerFor(LeaningLeader);
+
+    // Two fifths of the way from no preference (1) to an Expansionist's five thirds, and of its half overseas.
+    expect(product(ruleRegistry, Expansion, leaning)).closeTo(
+      1 + 0.4 * (2 / 3),
+      1e-9
+    );
+    expect(sum(ruleRegistry, OverseasSettlers, leaning)).closeTo(0.2, 1e-9);
+    // The rules written for each trait knew nothing of it.
+    expect(product(byTrait, Expansion, leaning)).equal(1);
+    // Nothing else moves.
+    expect(product(ruleRegistry, AttackConfidence, leaning, leaning)).equal(1);
+    expect(sum(ruleRegistry, ScienceBias, leaning)).equal(0);
+
+    traitPlaceRegistryInstance.unregister(
+      ...traitPlaceRegistryInstance.filter(
+        (place: TraitPlace): boolean => place.traitType() === Leaning
+      )
+    );
+    traitRegistry.unregister(
+      ...traitRegistry.filter(
+        (trait: Trait): boolean => trait instanceof Leaning
+      )
+    );
+  });
 });
