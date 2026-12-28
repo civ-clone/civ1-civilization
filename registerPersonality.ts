@@ -51,7 +51,12 @@ import { hasTrait } from '@civ-clone/core-unit/traits';
 import between, {
   placeReader,
 } from '@civ-clone/base-leader-personality/lib/byPlace';
-import leaderHas from '@civ-clone/base-leader-personality/lib/leaderHas';
+import {
+  PersonalityRegistry,
+  personalities,
+} from '@civ-clone/base-leader-personality/Personality';
+import registerPersonalities from '@civ-clone/base-leader-personality/registerPersonalities';
+import standsWith from '@civ-clone/base-leader-personality/lib/standsWith';
 
 const isImprovement = (item: object): boolean =>
   Object.prototype.isPrototypeOf.call(CityImprovement, item) &&
@@ -87,11 +92,12 @@ const productiveAndClean = [Recycling, NuclearPower] as (typeof Advance)[];
  */
 export const personalityRules = (
   traitRegistry: TraitRegistry,
-  ruleRegistry?: RuleRegistry
+  ruleRegistry?: RuleRegistry,
+  personalityRegistry?: PersonalityRegistry
 ): Rule[] => {
   const has = <C extends [Player, ...any[]]>(TraitType: typeof Trait) =>
-      leaderHas<C>(traitRegistry, TraitType),
-    place = placeReader(traitRegistry),
+      standsWith<C>(traitRegistry, TraitType, undefined, personalityRegistry),
+    place = placeReader(traitRegistry, undefined, personalityRegistry),
     // Each of v474.05's three numbers, from where the leader stands on its scale: −1, 0 or 1 for the original's
     //  leaders, and anywhere between for a leader who stands between two of them (civ-clone/web-renderer#2361).
     //  Ideology is the militarism scale turned round, 1 for a Civilized leader; `0 -` so that the middle is 0, not −0.
@@ -119,7 +125,8 @@ export const personalityRules = (
     //  - a Friendly mood adds Recycling and Nuclear Power, even to a Militaristic leader;
     //  - an Aggressive mood, and a leader's policy, add nothing.
     // Future Technology (civ-clone/web-renderer#128) is never wanted.
-    // These still go by the leader's traits: two lists can't be blended as two numbers can.
+    // Two lists can't be blended as two numbers can, so these go by the trait a player stands with: their leader's, or
+    //  for a player with a place of their own, the one nearest it (`standsWith`).
     new WantedAdvances(new Effect(() => [Robotics] as (typeof Advance)[])),
     new WantedAdvances(
       has(NormalMilitarism),
@@ -232,7 +239,12 @@ export const personalityRules = (
   ];
 };
 
-export const register = (game: Game): void =>
-  game.rules.register(...personalityRules(game.traits, game.rules));
+export const register = (game: Game): void => {
+  registerPersonalities(game);
+
+  game.rules.register(
+    ...personalityRules(game.traits, game.rules, game.extension(personalities))
+  );
+};
 
 export default register;

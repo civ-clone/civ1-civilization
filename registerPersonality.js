@@ -31,7 +31,9 @@ const Worker_1 = require("@civ-clone/base-unit-type-worker/Worker");
 const AdvanceGrades_1 = require("./AdvanceGrades");
 const traits_1 = require("@civ-clone/core-unit/traits");
 const byPlace_1 = require("@civ-clone/base-leader-personality/lib/byPlace");
-const leaderHas_1 = require("@civ-clone/base-leader-personality/lib/leaderHas");
+const Personality_1 = require("@civ-clone/base-leader-personality/Personality");
+const registerPersonalities_1 = require("@civ-clone/base-leader-personality/registerPersonalities");
+const standsWith_1 = require("@civ-clone/base-leader-personality/lib/standsWith");
 const isImprovement = (item) => Object.prototype.isPrototypeOf.call(CityImprovement_1.default, item) &&
     !Object.prototype.isPrototypeOf.call(Wonder_1.default, item);
 // A unit built to fight: not Settlers or another worker (`Terraforms`), and not a Diplomat or Caravan (`NonCombatant`),
@@ -54,8 +56,8 @@ const productiveAndClean = [Advances_1.Recycling, Advances_1.NuclearPower];
  * The rules for the leaders' traits in `traitRegistry`. `ruleRegistry`, the game's rules, says which build items are
  *  military units, by their unit traits; without it, by their classes.
  */
-const personalityRules = (traitRegistry, ruleRegistry) => {
-    const has = (TraitType) => (0, leaderHas_1.default)(traitRegistry, TraitType), place = (0, byPlace_1.placeReader)(traitRegistry), 
+const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
+    const has = (TraitType) => (0, standsWith_1.default)(traitRegistry, TraitType, undefined, personalityRegistry), place = (0, byPlace_1.placeReader)(traitRegistry, undefined, personalityRegistry), 
     // Each of v474.05's three numbers, from where the leader stands on its scale: −1, 0 or 1 for the original's
     //  leaders, and anywhere between for a leader who stands between two of them (civ-clone/web-renderer#2361).
     //  Ideology is the militarism scale turned round, 1 for a Civilized leader; `0 -` so that the middle is 0, not −0.
@@ -76,7 +78,8 @@ const personalityRules = (traitRegistry, ruleRegistry) => {
         //  - a Friendly mood adds Recycling and Nuclear Power, even to a Militaristic leader;
         //  - an Aggressive mood, and a leader's policy, add nothing.
         // Future Technology (civ-clone/web-renderer#128) is never wanted.
-        // These still go by the leader's traits: two lists can't be blended as two numbers can.
+        // Two lists can't be blended as two numbers can, so these go by the trait a player stands with: their leader's, or
+        //  for a player with a place of their own, the one nearest it (`standsWith`).
         new WantedAdvances_1.default(new Effect_1.default(() => [Advances_1.Robotics])),
         new WantedAdvances_1.default(has(Traits_1.NormalMilitarism), new Effect_1.default(() => productiveAndClean)),
         new WantedAdvances_1.default(has(Traits_1.Civilized), new Effect_1.default(() => [
@@ -135,7 +138,10 @@ const personalityRules = (traitRegistry, ruleRegistry) => {
     ];
 };
 exports.personalityRules = personalityRules;
-const register = (game) => game.rules.register(...(0, exports.personalityRules)(game.traits, game.rules));
+const register = (game) => {
+    (0, registerPersonalities_1.default)(game);
+    game.rules.register(...(0, exports.personalityRules)(game.traits, game.rules, game.extension(Personality_1.personalities)));
+};
 exports.register = register;
 exports.default = exports.register;
 //# sourceMappingURL=registerPersonality.js.map
