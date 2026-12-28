@@ -67,7 +67,9 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
     // Each behaviour goes by a scale of its own, which follows one of those three until a player is given a place on
     //  it (base-leader-personality's `Scales`): the original's leaders, and a player moved only on the three, get
     //  the same numbers as before, to the last bit.
-    learning = (player) => place(player, Scales_1.LearningScale), building = (player) => place(player, Scales_1.BuildingScale), weariness = (player) => place(player, Scales_1.WarWearinessScale), settling = (player) => place(player, Scales_1.SettlingScale), seafaring = (player) => place(player, Scales_1.SeafaringScale), boldness = (player) => place(player, Scales_1.BoldnessScale), 
+    learning = (player) => place(player, Scales_1.LearningScale), building = (player) => place(player, Scales_1.BuildingScale), 
+    // War weariness runs the other way from what its rule asks, how much a leader tolerates; `0 -` as below.
+    tolerance = (player) => 0 - place(player, Scales_1.WarWearinessScale), settling = (player) => place(player, Scales_1.SettlingScale), seafaring = (player) => place(player, Scales_1.SeafaringScale), boldness = (player) => place(player, Scales_1.BoldnessScale), 
     // The army's scale runs the other way from Ideology; `0 -` so that the middle is 0, not −0.
     peaceable = (player) => 0 - place(player, Scales_1.ArmyScale), 
     // Pollution goes by two scales at once, which one place can't stand for exactly: a player's own, or `null`.
@@ -78,7 +80,7 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         new ScienceBias_1.default(new Effect_1.default((player) => learning(player))),
         // The Republic: each attacking unit away from its city counts 7 − Ideology against it, 5 − Ideology with a
         //  Marketplace (`CityWorker.cs` ~L1978).
-        new MilitaryUnhappinessTolerance_1.default(new Effect_1.default((player) => weariness(player))),
+        new MilitaryUnhappinessTolerance_1.default(new Effect_1.default((player) => tolerance(player))),
         // When science stops. v474.05 stops every AI's science at Robotics. Here Robotics is only where the shortest list
         //  ends (civ-clone/web-renderer#155):
         //  - Militaristic leaders want nothing beyond it. Genghis Khan stops at Robotics, as in Civ1;
