@@ -5,8 +5,18 @@
 //  (Friendly to Aggressive), Policy (Perfectionist to Expansionist) and Ideology (Militaristic to Civilized). Every
 //  rule here comes from one place its AI reads them, or from a decision taken where it departs from them.
 import {
+  ArmyScale,
+  BoldnessScale,
+  BuildingScale,
+  LearningScale,
+  SeafaringScale,
+  SettlingScale,
+  StewardshipScale,
+  WarWearinessScale,
+} from '@civ-clone/base-leader-personality/Scales';
+import { ownPlace } from '@civ-clone/base-leader-personality/lib/playerPlace';
+import {
   AggressionScale,
-  DevelopmentScale,
   MilitarismScale,
 } from '@civ-clone/core-civilization/LeaderScale';
 import { Civilized, Friendly, NormalMilitarism } from './Traits';
@@ -103,17 +113,30 @@ export const personalityRules = (
     //  Ideology is the militarism scale turned round, 1 for a Civilized leader; `0 -` so that the middle is 0, not −0.
     ideology = (player: Player): number => 0 - place(player, MilitarismScale),
     mood = (player: Player): number => place(player, AggressionScale),
-    policy = (player: Player): number => place(player, DevelopmentScale);
+    // Each behaviour goes by a scale of its own, which follows one of those three until a player is given a place on
+    //  it (base-leader-personality's `Scales`): the original's leaders, and a player moved only on the three, get
+    //  the same numbers as before, to the last bit.
+    learning = (player: Player): number => place(player, LearningScale),
+    building = (player: Player): number => place(player, BuildingScale),
+    weariness = (player: Player): number => place(player, WarWearinessScale),
+    settling = (player: Player): number => place(player, SettlingScale),
+    seafaring = (player: Player): number => place(player, SeafaringScale),
+    boldness = (player: Player): number => place(player, BoldnessScale),
+    // The army's scale runs the other way from Ideology; `0 -` so that the middle is 0, not −0.
+    peaceable = (player: Player): number => 0 - place(player, ArmyScale),
+    // Pollution goes by two scales at once, which one place can't stand for exactly: a player's own, or `null`.
+    stewardship = (player: Player): number | null =>
+      ownPlace(player, StewardshipScale, personalityRegistry);
 
   return [
     // Rates: science is Ideology + (10 − luxuries) / 2, and starts at Ideology + 3 (`Segment_1ade.cs` `F0_1ade_0006`,
     //  `StartGameMenu.cs` ~L555).
-    new ScienceBias(new Effect((player: Player): number => ideology(player))),
+    new ScienceBias(new Effect((player: Player): number => learning(player))),
 
     // The Republic: each attacking unit away from its city counts 7 − Ideology against it, 5 − Ideology with a
     //  Marketplace (`CityWorker.cs` ~L1978).
     new MilitaryUnhappinessTolerance(
-      new Effect((player: Player): number => ideology(player))
+      new Effect((player: Player): number => weariness(player))
     ),
 
     // When science stops. v474.05 stops every AI's science at Robotics. Here Robotics is only where the shortest list
@@ -126,7 +149,8 @@ export const personalityRules = (
     //  - an Aggressive mood, and a leader's policy, add nothing.
     // Future Technology (civ-clone/web-renderer#128) is never wanted.
     // Two lists can't be blended as two numbers can, so these go by the trait a player stands with: their leader's, or
-    //  for a player with a place of their own, the one nearest it (`standsWith`).
+    //  for a player with a place of their own, the one nearest it (`standsWith`). They stay on militarism and
+    //  aggression, the scales those traits have places on, and don't follow `LearningScale`.
     new WantedAdvances(new Effect(() => [Robotics] as (typeof Advance)[])),
     new WantedAdvances(
       has(NormalMilitarism),
@@ -157,7 +181,7 @@ export const personalityRules = (
     //  6/7 for a Militaristic one.
     new Expansion(
       new Effect((player: Player): number =>
-        between(policy(player), 1 / 3, 1, 5 / 3)
+        between(settling(player), 1 / 3, 1, 5 / 3)
       )
     ),
     new Expansion(
@@ -173,9 +197,9 @@ export const personalityRules = (
     new BuildWeight(
       new Effect((player: Player, item: object): number =>
         isImprovement(item)
-          ? (ideology(player) + 3) / 3
+          ? (building(player) + 3) / 3
           : isMilitary(item, ruleRegistry)
-          ? (3 - ideology(player)) / 3
+          ? (3 - building(player)) / 3
           : 1
       )
     ),
@@ -190,7 +214,7 @@ export const personalityRules = (
     new AdvanceGrade(
       new Effect(
         (player: Player, AdvanceType: typeof Advance): number =>
-          ideology(player) * (gradesByAdvance.get(AdvanceType)?.[1] ?? 0)
+          learning(player) * (gradesByAdvance.get(AdvanceType)?.[1] ?? 0)
       )
     ),
 
@@ -200,7 +224,7 @@ export const personalityRules = (
     //  view of its own: by 1.25 if Aggressive, 0.9 if Friendly.
     new AttackConfidence(
       new Effect((player: Player): number =>
-        between(mood(player), 0.9, 1, 1.25)
+        between(boldness(player), 0.9, 1, 1.25)
       )
     ),
 
@@ -208,7 +232,9 @@ export const personalityRules = (
     //  (civ-clone/web-renderer#374, Dom); the others, like everyone else's, go once it's full.
     //  A leader part of the way to Expansionist sends that part of the half.
     new OverseasSettlers(
-      new Effect((player: Player): number => between(policy(player), 0, 0, 0.5))
+      new Effect((player: Player): number =>
+        between(seafaring(player), 0, 0, 0.5)
+      )
     ),
 
     // The army. v474.05 builds units by its continent's strategy, and personality only touches Settlers and
@@ -218,22 +244,28 @@ export const personalityRules = (
     new ArmySize(
       new Effect((player: Player, rival: Player | null): number =>
         rival === null
-          ? between(ideology(player), 1, 1, 0.5)
-          : between(ideology(player), 2, 1, 1)
+          ? between(peaceable(player), 1, 1, 0.5)
+          : between(peaceable(player), 2, 1, 1)
       )
     ),
 
     // Pollution. v474.05's AI cleans up pollution it finds under a worker (`AIEngine.cs` ~L1330), whatever the leader.
     //  Here the leader decides how keen it is (civ-clone/web-renderer#366): Civilized leaders by 1.5 and Friendly ones
     //  by 1.25, Militaristic and Aggressive ones by 0.75.
+    //  A player with a place of their own on `StewardshipScale` goes by that alone, between the two together at
+    //  their least (0.75 × 0.75) and their most (1.5 × 1.25).
     new PollutionConcern(
-      new Effect((player: Player): number =>
-        between(ideology(player), 0.75, 1, 1.5)
-      )
+      new Effect((player: Player): number => {
+        const own = stewardship(player);
+
+        return own === null
+          ? between(ideology(player), 0.75, 1, 1.5)
+          : between(own, 0.5625, 1, 1.875);
+      })
     ),
     new PollutionConcern(
       new Effect((player: Player): number =>
-        between(mood(player), 1.25, 1, 0.75)
+        stewardship(player) === null ? between(mood(player), 1.25, 1, 0.75) : 1
       )
     ),
   ];
