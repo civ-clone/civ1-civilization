@@ -27,6 +27,8 @@
     "typescript": "^4.0"
   },
   "dependencies": {
+    "@civ-clone/base-city-improvement-library": "^0.1.0",
+    "@civ-clone/base-city-improvement-university": "^0.1.0",
     "@civ-clone/base-leader-personality": "^0.1.7",
     "@civ-clone/base-leader-trait-aggression": "^0.1.2",
     "@civ-clone/base-leader-trait-development": "^0.1.2",
