@@ -35,6 +35,7 @@ import { Game } from '@civ-clone/core-game';
 import Advance from '@civ-clone/core-science/Advance';
 import AdvanceGrade from '@civ-clone/base-leader-personality/Rules/Player/AdvanceGrade';
 import ArmySize from '@civ-clone/base-leader-personality/Rules/Player/ArmySize';
+import OverseasReach from '@civ-clone/base-leader-personality/Rules/Player/OverseasReach';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
 import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
@@ -290,6 +291,14 @@ export const personalityRules = (
     new HomeGuard(
       new Effect((player: Player): number =>
         between(boldness(player), 1.5, 1, 0.5)
+      )
+    ),
+
+    // And once home is full, a leader who stays ashore settles overseas from only a quarter of its cities
+    //  (civ-clone/web-renderer#2361); everyone else's go from them all.
+    new OverseasReach(
+      new Effect((player: Player): number =>
+        between(seafaring(player), 0.25, 1, 1)
       )
     ),
 

@@ -14,6 +14,7 @@ const Traits_1 = require("./Traits");
 const Advances_1 = require("@civ-clone/civ1-science/Advances");
 const AdvanceGrade_1 = require("@civ-clone/base-leader-personality/Rules/Player/AdvanceGrade");
 const ArmySize_1 = require("@civ-clone/base-leader-personality/Rules/Player/ArmySize");
+const OverseasReach_1 = require("@civ-clone/base-leader-personality/Rules/Player/OverseasReach");
 const OverseasSettlers_1 = require("@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers");
 const SeaAmbition_1 = require("@civ-clone/base-leader-personality/Rules/Player/SeaAmbition");
 const AttackConfidence_1 = require("@civ-clone/base-leader-personality/Rules/Player/AttackConfidence");
@@ -164,6 +165,9 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         // The home guard: a cautious leader keeps half as many defenders again in its cities, and a bold one half as many,
         //  with the rest free to fight (civ-clone/web-renderer#2361).
         new HomeGuard_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(boldness(player), 1.5, 1, 0.5))),
+        // And once home is full, a leader who stays ashore settles overseas from only a quarter of its cities
+        //  (civ-clone/web-renderer#2361); everyone else's go from them all.
+        new OverseasReach_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(seafaring(player), 0.25, 1, 1))),
         // The sea: how long a leader spends on a ship to explore with, how many warships it keeps for its ports, and whether
         //  it heads for a transport while its land, once explored, still has room all go by this
         //  (civ-clone/web-renderer#2361, Dom: read in more places, for more to customise). Half for a Perfectionist, half
