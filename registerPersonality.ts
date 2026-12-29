@@ -43,6 +43,8 @@ import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import Diplomatic from '@civ-clone/base-unit-type-diplomatic/Diplomatic';
 import Effect from '@civ-clone/core-rule/Effect';
 import Expansion from '@civ-clone/base-leader-personality/Rules/Player/Expansion';
+import HomeGuard from '@civ-clone/base-leader-personality/Rules/Player/HomeGuard';
+import MarchCaution from '@civ-clone/base-leader-personality/Rules/Player/MarchCaution';
 import MilitaryUnhappinessTolerance from '@civ-clone/base-leader-personality/Rules/Player/MilitaryUnhappinessTolerance';
 import NonCombatant from '@civ-clone/base-unit-trait-non-combatant/NonCombatant';
 import Player from '@civ-clone/core-player/Player';
@@ -237,6 +239,20 @@ export const personalityRules = (
     new OverseasSettlers(
       new Effect((player: Player): number =>
         between(seafaring(player), 0, 0, 0.5)
+      )
+    ),
+
+    // Marching (civ-clone/web-renderer#2361): a cautious leader marches only on the cities of a player it's a match for.
+    //  The rest, like every leader before, march on whoever is nearest.
+    new MarchCaution(
+      new Effect((player: Player): number => between(boldness(player), 1, 0, 0))
+    ),
+
+    // The home guard: a cautious leader keeps half as many defenders again in its cities, and a bold one half as many,
+    //  with the rest free to fight (civ-clone/web-renderer#2361).
+    new HomeGuard(
+      new Effect((player: Player): number =>
+        between(boldness(player), 1.5, 1, 0.5)
       )
     ),
 

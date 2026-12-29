@@ -22,6 +22,8 @@ const CityImprovement_1 = require("@civ-clone/core-city-improvement/CityImprovem
 const Diplomatic_1 = require("@civ-clone/base-unit-type-diplomatic/Diplomatic");
 const Effect_1 = require("@civ-clone/core-rule/Effect");
 const Expansion_1 = require("@civ-clone/base-leader-personality/Rules/Player/Expansion");
+const HomeGuard_1 = require("@civ-clone/base-leader-personality/Rules/Player/HomeGuard");
+const MarchCaution_1 = require("@civ-clone/base-leader-personality/Rules/Player/MarchCaution");
 const MilitaryUnhappinessTolerance_1 = require("@civ-clone/base-leader-personality/Rules/Player/MilitaryUnhappinessTolerance");
 const NonCombatant_1 = require("@civ-clone/base-unit-trait-non-combatant/NonCombatant");
 const PollutionConcern_1 = require("@civ-clone/base-leader-personality/Rules/Player/PollutionConcern");
@@ -137,6 +139,12 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         //  (civ-clone/web-renderer#374, Dom); the others, like everyone else's, go once it's full.
         //  A leader part of the way to Expansionist sends that part of the half.
         new OverseasSettlers_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(seafaring(player), 0, 0, 0.5))),
+        // Marching (civ-clone/web-renderer#2361): a cautious leader marches only on the cities of a player it's a match for.
+        //  The rest, like every leader before, march on whoever is nearest.
+        new MarchCaution_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(boldness(player), 1, 0, 0))),
+        // The home guard: a cautious leader keeps half as many defenders again in its cities, and a bold one half as many,
+        //  with the rest free to fight (civ-clone/web-renderer#2361).
+        new HomeGuard_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(boldness(player), 1.5, 1, 0.5))),
         // The sea: how long a leader spends on a ship to explore with, how many warships it keeps for its ports, how soon
         //  it counts home as filling up, and whether it heads for a transport while it still has room all go by this
         //  (civ-clone/web-renderer#2361, Dom: read in more places, for more to customise). Half for a Perfectionist, half

@@ -56,6 +56,8 @@ import { isMilitary, personalityRules } from '../registerPersonality';
 import { personalityRules as personalityRulesByTrait } from './lib/personalityByTrait';
 import ArmySize from '@civ-clone/base-leader-personality/Rules/Player/ArmySize';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
+import HomeGuard from '@civ-clone/base-leader-personality/Rules/Player/HomeGuard';
+import MarchCaution from '@civ-clone/base-leader-personality/Rules/Player/MarchCaution';
 import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import {
   AggressionScale,
@@ -226,6 +228,16 @@ describe('Civ1 personalities', (): void => {
     expect(
       product(ruleRegistry, AttackConfidence, elizabeth, genghisKhan)
     ).equal(1);
+    expect(
+      [genghisKhan, elizabeth, gandhi].map((player) => [
+        product(ruleRegistry, HomeGuard, player),
+        sum(ruleRegistry, MarchCaution, player, elizabeth),
+      ])
+    ).eql([
+      [0.5, 0],
+      [1, 0],
+      [1.5, 1],
+    ]);
   });
 
   // Every leader's Mood, Policy and Ideology (−1, 0 or 1), as book Table 7-1 (p249) and OpenCivOne's `nationTypes`
