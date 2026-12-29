@@ -145,8 +145,8 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         // The home guard: a cautious leader keeps half as many defenders again in its cities, and a bold one half as many,
         //  with the rest free to fight (civ-clone/web-renderer#2361).
         new HomeGuard_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(boldness(player), 1.5, 1, 0.5))),
-        // The sea: how long a leader spends on a ship to explore with, how many warships it keeps for its ports, how soon
-        //  it counts home as filling up, and whether it heads for a transport while it still has room all go by this
+        // The sea: how long a leader spends on a ship to explore with, how many warships it keeps for its ports, and whether
+        //  it heads for a transport while its land, once explored, still has room all go by this
         //  (civ-clone/web-renderer#2361, Dom: read in more places, for more to customise). Half for a Perfectionist, half
         //  as much again for an Expansionist. v474.05 has nothing like it.
         new SeaAmbition_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(seafaring(player), 0.5, 1, 1.5))),
