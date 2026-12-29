@@ -56,6 +56,7 @@ import { isMilitary, personalityRules } from '../registerPersonality';
 import { personalityRules as personalityRulesByTrait } from './lib/personalityByTrait';
 import ArmySize from '@civ-clone/base-leader-personality/Rules/Player/ArmySize';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
+import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import {
   AggressionScale,
   DevelopmentScale,
@@ -355,6 +356,8 @@ describe('Civ1 personalities, by place against by trait', (): void => {
       1e-9
     );
     expect(sum(ruleRegistry, OverseasSettlers, leaning)).closeTo(0.2, 1e-9);
+    // And of the half as much again an Expansionist makes of the sea.
+    expect(product(ruleRegistry, SeaAmbition, leaning)).closeTo(1.2, 1e-9);
     // The rules written for each trait knew nothing of it.
     expect(product(byTrait, Expansion, leaning)).equal(1);
     // Nothing else moves.

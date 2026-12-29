@@ -36,6 +36,7 @@ import Advance from '@civ-clone/core-science/Advance';
 import AdvanceGrade from '@civ-clone/base-leader-personality/Rules/Player/AdvanceGrade';
 import ArmySize from '@civ-clone/base-leader-personality/Rules/Player/ArmySize';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
+import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
 import BuildWeight from '@civ-clone/base-leader-personality/Rules/Player/BuildWeight';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
@@ -236,6 +237,16 @@ export const personalityRules = (
     new OverseasSettlers(
       new Effect((player: Player): number =>
         between(seafaring(player), 0, 0, 0.5)
+      )
+    ),
+
+    // The sea: how long a leader spends on a ship to explore with, how many warships it keeps for its ports, how soon
+    //  it counts home as filling up, and whether it heads for a transport while it still has room all go by this
+    //  (civ-clone/web-renderer#2361, Dom: read in more places, for more to customise). Half for a Perfectionist, half
+    //  as much again for an Expansionist. v474.05 has nothing like it.
+    new SeaAmbition(
+      new Effect((player: Player): number =>
+        between(seafaring(player), 0.5, 1, 1.5)
       )
     ),
 
