@@ -128,7 +128,16 @@ export const personalityRules = (
     //  it (base-leader-personality's `Scales`): the original's leaders, and a player moved only on the three, get
     //  the same numbers as before, to the last bit.
     learning = (player: Player): number => place(player, LearningScale),
-    building = (player: Player): number => place(player, BuildingScale),
+    // How much improvements weigh in what its cities build. Units go by the army's scale instead, so that the two can be
+    //  set apart (civ-clone/web-renderer#2361): both follow militarism until they are. A place of its own leans further,
+    //  as nothing else then does for it.
+    improving = (player: Player): number => {
+      const own = ownPlace(player, BuildingScale, personalityRegistry);
+
+      return own === null
+        ? (place(player, BuildingScale) + 3) / 3
+        : between(own, 0.5, 1, 2);
+    },
     // War weariness runs the other way from what its rule asks, how much a leader tolerates; `0 -` as below.
     tolerance = (player: Player): number =>
       0 - place(player, WarWearinessScale),
@@ -210,9 +219,9 @@ export const personalityRules = (
     new BuildWeight(
       new Effect((player: Player, item: object): number =>
         isImprovement(item)
-          ? (building(player) + 3) / 3
+          ? improving(player)
           : isMilitary(item, ruleRegistry)
-          ? (3 - building(player)) / 3
+          ? (3 - peaceable(player)) / 3
           : 1
       )
     ),

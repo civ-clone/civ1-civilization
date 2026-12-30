@@ -77,7 +77,16 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
     // Each behaviour goes by a scale of its own, which follows one of those three until a player is given a place on
     //  it (base-leader-personality's `Scales`): the original's leaders, and a player moved only on the three, get
     //  the same numbers as before, to the last bit.
-    learning = (player) => place(player, Scales_1.LearningScale), building = (player) => place(player, Scales_1.BuildingScale), 
+    learning = (player) => place(player, Scales_1.LearningScale), 
+    // How much improvements weigh in what its cities build. Units go by the army's scale instead, so that the two can be
+    //  set apart (civ-clone/web-renderer#2361): both follow militarism until they are. A place of its own leans further,
+    //  as nothing else then does for it.
+    improving = (player) => {
+        const own = (0, playerPlace_1.ownPlace)(player, Scales_1.BuildingScale, personalityRegistry);
+        return own === null
+            ? (place(player, Scales_1.BuildingScale) + 3) / 3
+            : (0, byPlace_1.default)(own, 0.5, 1, 2);
+    }, 
     // War weariness runs the other way from what its rule asks, how much a leader tolerates; `0 -` as below.
     tolerance = (player) => 0 - place(player, Scales_1.WarWearinessScale), settling = (player) => place(player, Scales_1.SettlingScale), seafaring = (player) => place(player, Scales_1.SeafaringScale), boldness = (player) => place(player, Scales_1.BoldnessScale), 
     // The army's scale runs the other way from Ideology; `0 -` so that the middle is 0, not −0.
@@ -130,9 +139,9 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         //  so the lean only showed once units leant too (civ-clone/web-renderer#378). Settlers (`Expansion`), Diplomats
         //  and Caravans aren't scaled.
         new BuildWeight_1.default(new Effect_1.default((player, item) => isImprovement(item)
-            ? (building(player) + 3) / 3
+            ? improving(player)
             : (0, exports.isMilitary)(item, ruleRegistry)
-                ? (3 - building(player)) / 3
+                ? (3 - peaceable(player)) / 3
                 : 1)),
         // Research: v474.05 grades each advance `base` + Ideology × `ideology` (`AdvanceGrades`).
         new AdvanceGrade_1.default(new Effect_1.default((player, AdvanceType) => { var _a, _b; return (_b = (_a = gradesByAdvance.get(AdvanceType)) === null || _a === void 0 ? void 0 : _a[0]) !== null && _b !== void 0 ? _b : 0; })),
