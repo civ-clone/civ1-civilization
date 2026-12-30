@@ -150,11 +150,11 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         //  and half as much to one who cares little for it (civ-clone/web-renderer#2361).
         new BuildWeight_1.default(new Effect_1.default((player, item) => forScience.includes(item) ? (0, byPlace_1.default)(learning(player), 0.5, 1, 2) : 1)),
         // War weariness (civ-clone/web-renderer#2361): a leader placed above the middle of its scale has fewer attackers out
-        //  at once, at its end one for each three cities. Only one given a place of its own: the original's weary leaders
+        //  at once, at its end one for each eight cities. Only one given a place of its own: the original's weary leaders
         //  are its Militaristic ones, who mind no more than which government suits them.
         new WarStrain_1.default(new Effect_1.default((player) => {
             var _a;
-            return (0, byPlace_1.default)((_a = (0, playerPlace_1.ownPlace)(player, Scales_1.WarWearinessScale, personalityRegistry)) !== null && _a !== void 0 ? _a : 0, 0, 0, 3);
+            return (0, byPlace_1.default)((_a = (0, playerPlace_1.ownPlace)(player, Scales_1.WarWearinessScale, personalityRegistry)) !== null && _a !== void 0 ? _a : 0, 0, 0, 8);
         })),
         // The land (civ-clone/web-renderer#2361): a leader who looks after it keeps twice the workers improving it, and a
         //  careless one half as many.

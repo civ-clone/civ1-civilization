@@ -544,7 +544,7 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
       [
         [-1, 0.5, 0, 0.5],
         [0, 1, 0, 1],
-        [1, 2, 3, 2],
+        [1, 2, 8, 2],
       ] as [number, number, number, number][]
     ).forEach(([place, care, strain, science]) => {
       [
