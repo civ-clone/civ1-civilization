@@ -1,8 +1,13 @@
+import LandCare from '@civ-clone/base-leader-personality/Rules/Player/LandCare';
+import WarStrain from '@civ-clone/base-leader-personality/Rules/Player/WarStrain';
+import { Library } from '@civ-clone/base-city-improvement-library/Library';
 import {
   ArmyScale,
   BoldnessScale,
+  BuildingScale,
   LearningScale,
   StewardshipScale,
+  WarWearinessScale,
 } from '@civ-clone/base-leader-personality/Scales';
 import * as Advances from '@civ-clone/civ1-science/Advances';
 import {
@@ -55,7 +60,11 @@ import { expect } from 'chai';
 import { isMilitary, personalityRules } from '../registerPersonality';
 import { personalityRules as personalityRulesByTrait } from './lib/personalityByTrait';
 import ArmySize from '@civ-clone/base-leader-personality/Rules/Player/ArmySize';
+import OverseasReach from '@civ-clone/base-leader-personality/Rules/Player/OverseasReach';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
+import HomeGuard from '@civ-clone/base-leader-personality/Rules/Player/HomeGuard';
+import MarchCaution from '@civ-clone/base-leader-personality/Rules/Player/MarchCaution';
+import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import {
   AggressionScale,
   DevelopmentScale,
@@ -225,6 +234,16 @@ describe('Civ1 personalities', (): void => {
     expect(
       product(ruleRegistry, AttackConfidence, elizabeth, genghisKhan)
     ).equal(1);
+    expect(
+      [genghisKhan, elizabeth, gandhi].map((player) => [
+        product(ruleRegistry, HomeGuard, player),
+        sum(ruleRegistry, MarchCaution, player, elizabeth),
+      ])
+    ).eql([
+      [0.5, 0],
+      [1, 0],
+      [1.5, 1],
+    ]);
   });
 
   // Every leader's Mood, Policy and Ideology (−1, 0 or 1), as book Table 7-1 (p249) and OpenCivOne's `nationTypes`
@@ -355,6 +374,9 @@ describe('Civ1 personalities, by place against by trait', (): void => {
       1e-9
     );
     expect(sum(ruleRegistry, OverseasSettlers, leaning)).closeTo(0.2, 1e-9);
+    // And of the half as much again an Expansionist makes of the sea.
+    expect(product(ruleRegistry, SeaAmbition, leaning)).closeTo(1.2, 1e-9);
+    expect(product(ruleRegistry, OverseasReach, leaning)).equal(1);
     // The rules written for each trait knew nothing of it.
     expect(product(byTrait, Expansion, leaning)).equal(1);
     // Nothing else moves.
@@ -513,6 +535,30 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
       personality.setPlace(StewardshipScale, place);
 
       expect(product(own, PollutionConcern, player)).equal(concern);
+    });
+
+    // The land, attackers in the field and what's built for science (civ-clone/web-renderer#2361), at each end.
+    expect(sum(own, WarStrain, player)).equal(0);
+
+    (
+      [
+        [-1, 0.5, 0, 0.5],
+        [0, 1, 0, 1],
+        [1, 2, 8, 2],
+      ] as [number, number, number, number][]
+    ).forEach(([place, care, strain, science]) => {
+      [
+        StewardshipScale,
+        WarWearinessScale,
+        LearningScale,
+        BuildingScale,
+      ].forEach((ScaleType) =>
+        personality.setPlace(ScaleType, ScaleType === BuildingScale ? 0 : place)
+      );
+
+      expect(product(own, LandCare, player)).equal(care);
+      expect(sum(own, WarStrain, player)).equal(strain);
+      expect(product(own, BuildWeight, player, Library)).equal(science);
     });
 
     personalityRegistry.unregister(personality);

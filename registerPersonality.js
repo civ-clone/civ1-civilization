@@ -14,13 +14,19 @@ const Traits_1 = require("./Traits");
 const Advances_1 = require("@civ-clone/civ1-science/Advances");
 const AdvanceGrade_1 = require("@civ-clone/base-leader-personality/Rules/Player/AdvanceGrade");
 const ArmySize_1 = require("@civ-clone/base-leader-personality/Rules/Player/ArmySize");
+const OverseasReach_1 = require("@civ-clone/base-leader-personality/Rules/Player/OverseasReach");
 const OverseasSettlers_1 = require("@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers");
+const SeaAmbition_1 = require("@civ-clone/base-leader-personality/Rules/Player/SeaAmbition");
 const AttackConfidence_1 = require("@civ-clone/base-leader-personality/Rules/Player/AttackConfidence");
 const BuildWeight_1 = require("@civ-clone/base-leader-personality/Rules/Player/BuildWeight");
 const CityImprovement_1 = require("@civ-clone/core-city-improvement/CityImprovement");
 const Diplomatic_1 = require("@civ-clone/base-unit-type-diplomatic/Diplomatic");
 const Effect_1 = require("@civ-clone/core-rule/Effect");
 const Expansion_1 = require("@civ-clone/base-leader-personality/Rules/Player/Expansion");
+const HomeGuard_1 = require("@civ-clone/base-leader-personality/Rules/Player/HomeGuard");
+const LandCare_1 = require("@civ-clone/base-leader-personality/Rules/Player/LandCare");
+const Library_1 = require("@civ-clone/base-city-improvement-library/Library");
+const MarchCaution_1 = require("@civ-clone/base-leader-personality/Rules/Player/MarchCaution");
 const MilitaryUnhappinessTolerance_1 = require("@civ-clone/base-leader-personality/Rules/Player/MilitaryUnhappinessTolerance");
 const NonCombatant_1 = require("@civ-clone/base-unit-trait-non-combatant/NonCombatant");
 const PollutionConcern_1 = require("@civ-clone/base-leader-personality/Rules/Player/PollutionConcern");
@@ -28,6 +34,8 @@ const ScienceBias_1 = require("@civ-clone/base-leader-personality/Rules/Player/S
 const Terraforms_1 = require("@civ-clone/base-unit-trait-terraforms/Terraforms");
 const WantedAdvances_1 = require("@civ-clone/base-leader-personality/Rules/Player/WantedAdvances");
 const Unit_1 = require("@civ-clone/core-unit/Unit");
+const University_1 = require("@civ-clone/base-city-improvement-university/University");
+const WarStrain_1 = require("@civ-clone/base-leader-personality/Rules/Player/WarStrain");
 const Wonder_1 = require("@civ-clone/core-wonder/Wonder");
 const Worker_1 = require("@civ-clone/base-unit-type-worker/Worker");
 const AdvanceGrades_1 = require("./AdvanceGrades");
@@ -36,6 +44,8 @@ const byPlace_1 = require("@civ-clone/base-leader-personality/lib/byPlace");
 const Personality_1 = require("@civ-clone/base-leader-personality/Personality");
 const registerPersonalities_1 = require("@civ-clone/base-leader-personality/registerPersonalities");
 const standsWith_1 = require("@civ-clone/base-leader-personality/lib/standsWith");
+// What a city builds for science.
+const forScience = [Library_1.Library, University_1.University];
 const isImprovement = (item) => Object.prototype.isPrototypeOf.call(CityImprovement_1.default, item) &&
     !Object.prototype.isPrototypeOf.call(Wonder_1.default, item);
 // A unit built to fight: not Settlers or another worker (`Terraforms`), and not a Diplomat or Caravan (`NonCombatant`),
@@ -136,6 +146,33 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         //  (civ-clone/web-renderer#374, Dom); the others, like everyone else's, go once it's full.
         //  A leader part of the way to Expansionist sends that part of the half.
         new OverseasSettlers_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(seafaring(player), 0, 0, 0.5))),
+        // Learning also shows in what cities build first: what makes science counts for twice as much to a scholarly leader,
+        //  and half as much to one who cares little for it (civ-clone/web-renderer#2361).
+        new BuildWeight_1.default(new Effect_1.default((player, item) => forScience.includes(item) ? (0, byPlace_1.default)(learning(player), 0.5, 1, 2) : 1)),
+        // War weariness (civ-clone/web-renderer#2361): a leader placed above the middle of its scale has fewer attackers out
+        //  at once, at its end one for each eight cities. Only one given a place of its own: the original's weary leaders
+        //  are its Militaristic ones, who mind no more than which government suits them.
+        new WarStrain_1.default(new Effect_1.default((player) => {
+            var _a;
+            return (0, byPlace_1.default)((_a = (0, playerPlace_1.ownPlace)(player, Scales_1.WarWearinessScale, personalityRegistry)) !== null && _a !== void 0 ? _a : 0, 0, 0, 8);
+        })),
+        // The land (civ-clone/web-renderer#2361): a leader who looks after it keeps twice the workers improving it, and a
+        //  careless one half as many.
+        new LandCare_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(place(player, Scales_1.StewardshipScale), 0.5, 1, 2))),
+        // Marching (civ-clone/web-renderer#2361): a cautious leader marches only on the cities of a player it's a match for.
+        //  The rest, like every leader before, march on whoever is nearest.
+        new MarchCaution_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(boldness(player), 1, 0, 0))),
+        // The home guard: a cautious leader keeps half as many defenders again in its cities, and a bold one half as many,
+        //  with the rest free to fight (civ-clone/web-renderer#2361).
+        new HomeGuard_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(boldness(player), 1.5, 1, 0.5))),
+        // And once home is full, a leader who stays ashore settles overseas from only a quarter of its cities
+        //  (civ-clone/web-renderer#2361); everyone else's go from them all.
+        new OverseasReach_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(seafaring(player), 0.25, 1, 1))),
+        // The sea: how long a leader spends on a ship to explore with, how many warships it keeps for its ports, and whether
+        //  it heads for a transport while its land, once explored, still has room all go by this
+        //  (civ-clone/web-renderer#2361, Dom: read in more places, for more to customise). Half for a Perfectionist, half
+        //  as much again for an Expansionist. v474.05 has nothing like it.
+        new SeaAmbition_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(seafaring(player), 0.5, 1, 1.5))),
         // The army. v474.05 builds units by its continent's strategy, and personality only touches Settlers and
         //  improvements. Here Ideology also sizes the army by the situation (civ-clone/web-renderer#424): a Militaristic
         //  leader keeps twice the attackers while it has a weaker rival in reach, and a Civilized leader half as many while
