@@ -488,7 +488,7 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
 
     personalityRegistry.unregister(personality);
   });
-  it('weighs improvements and Settlers by the building scale, and units that fight by militarism', (): void => {
+  it('weighs improvements and Settlers by the building scale, and units by the army one', (): void => {
     const player = playerFor(GenghisKhan),
       personality = personalityRegistry.forPlayer(player),
       weights = (): number[] =>
@@ -496,7 +496,7 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
           product(own, BuildWeight, player, item)
         );
 
-    // Militaristic, so both follow that until building is set apart.
+    // Militaristic, so each follows that until it's set apart.
     expect(weights()).eql([2 / 3, 4 / 3, 1, 1]);
 
     personality.setPlace(BuildingScale, 1);
@@ -505,16 +505,20 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
     personality.setPlace(BuildingScale, -1);
     expect(weights()).eql([0.5, 4 / 3, 0.5, 1]);
 
-    // An army place of its own sizes its army (`ArmySize`), not this.
     personality.setPlace(ArmyScale, -1);
-    expect(weights()).eql([0.5, 4 / 3, 0.5, 1]);
+    expect(weights()).eql([0.5, 0.5, 0.5, 1]);
+
+    personality.setPlace(ArmyScale, 1);
+    expect(weights()).eql([0.5, 2, 0.5, 1]);
 
     // Between the steps, too.
     personality.setPlace(BuildingScale, 0.5);
-    expect(weights()).eql([1.5, 4 / 3, 1.5, 1]);
+    personality.setPlace(ArmyScale, -0.5);
+    expect(weights()).eql([1.5, 0.75, 1.5, 1]);
 
     personality.setPlace(BuildingScale, 0);
-    expect(weights()).eql([1, 4 / 3, 1, 1]);
+    personality.setPlace(ArmyScale, 0);
+    expect(weights()).eql([1, 1, 1, 1]);
 
     personalityRegistry.unregister(personality);
   });
@@ -538,13 +542,30 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
     );
     expect(product(own, ArmySize, player, gandhi)).equal(2);
 
+    [
+      [-0.5, 0.75],
+      [0, 1],
+      [0.5, 1.5],
+    ].forEach(([place, size]) => {
+      personality.setPlace(ArmyScale, place);
+      expect(product(own, ArmySize, player, null)).equal(size);
+      expect(product(own, ArmySize, player, gandhi)).equal(size);
+    });
+
+    personality.setPlace(ArmyScale, 1);
+
     // A small army and little faith in it, whatever its leader's.
     personality.setPlace(ArmyScale, -1);
     personality.setPlace(BoldnessScale, -1);
 
     expect(product(own, ArmySize, player, null)).equal(0.5);
-    expect(product(own, ArmySize, player, gandhi)).equal(1);
+    expect(product(own, ArmySize, player, gandhi)).equal(0.5);
     expect(product(own, AttackConfidence, player, gandhi)).equal(0.9);
+
+    personality.setPlace(ArmyScale, 1);
+
+    expect(product(own, ArmySize, player, null)).equal(2);
+    expect(product(own, ArmySize, player, gandhi)).equal(2);
 
     personalityRegistry.unregister(personality);
   });
