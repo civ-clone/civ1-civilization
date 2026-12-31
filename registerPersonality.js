@@ -70,11 +70,14 @@ const gradesByAdvance = new Map(AdvanceGrades_1.default.map(([AdvanceType, base,
     [base, ideology],
 ]));
 const productiveAndClean = [Advances_1.Recycling, Advances_1.NuclearPower];
+// The cities a bold leader with a place of its own has before it leaves them lightly guarded.
+const BOLD_CITIES = 3;
 /**
  * The rules for the leaders' traits in `traitRegistry`. `ruleRegistry`, the game's rules, says which build items are
- *  military units, by their unit traits; without it, by their classes.
+ *  military units, by their unit traits; without it, by their classes. `cityCount` says how many cities a player has;
+ *  without it, every player counts as having plenty.
  */
-const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
+const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry, cityCount = () => Infinity) => {
     const has = (TraitType) => (0, standsWith_1.default)(traitRegistry, TraitType, undefined, personalityRegistry), place = (0, byPlace_1.placeReader)(traitRegistry, undefined, personalityRegistry), 
     // Each of v474.05's three numbers, from where the leader stands on its scale: −1, 0 or 1 for the original's
     //  leaders, and anywhere between for a leader who stands between two of them (civ-clone/web-renderer#2361).
@@ -100,6 +103,12 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         : improving(player), 
     // War weariness runs the other way from what its rule asks, how much a leader tolerates; `0 -` as below.
     tolerance = (player) => 0 - place(player, Scales_1.WarWearinessScale), settling = (player) => place(player, Scales_1.SettlingScale), seafaring = (player) => place(player, Scales_1.SeafaringScale), boldness = (player) => place(player, Scales_1.BoldnessScale), 
+    // Whether `player` is bold by a place of its own, on boldness or on the aggression it follows, with too few cities
+    //  to risk one.
+    boldTooSoon = (player) => {
+        var _a, _b;
+        return ((_b = (_a = (0, playerPlace_1.ownPlace)(player, Scales_1.BoldnessScale, personalityRegistry)) !== null && _a !== void 0 ? _a : (0, playerPlace_1.ownPlace)(player, LeaderScale_1.AggressionScale, personalityRegistry)) !== null && _b !== void 0 ? _b : 0) > 0 && cityCount(player) < BOLD_CITIES;
+    }, 
     // The army's scale runs the other way from Ideology; `0 -` so that the middle is 0, not −0.
     peaceable = (player) => 0 - place(player, Scales_1.ArmyScale), 
     // How much units that fight weigh in what its cities build: as far again, too, for a place of its own.
@@ -212,8 +221,10 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         //  The rest, like every leader before, march on whoever is nearest.
         new MarchCaution_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(boldness(player), 1, 0, 0))),
         // The home guard: a cautious leader keeps half as many defenders again in its cities, and a bold one half as many,
-        //  with the rest free to fight (civ-clone/web-renderer#2361).
-        new HomeGuard_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(boldness(player), 1.5, 1, 0.5))),
+        //  with the rest free to fight (civ-clone/web-renderer#2361). A bold one with a place of its own keeps up to twice as
+        //  many until it has three cities: with one Warrior in its only city and the rest out fighting, it was often wiped
+        //  out before turn 120.
+        new HomeGuard_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(boldness(player), 1.5, 1, boldTooSoon(player) ? 2 : 0.5))),
         // And once home is full, a leader who stays ashore settles overseas from only a quarter of its cities
         //  (civ-clone/web-renderer#2361); everyone else's go from them all.
         new OverseasReach_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(seafaring(player), 0.25, 1, 1))),
@@ -252,7 +263,7 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
 exports.personalityRules = personalityRules;
 const register = (game) => {
     (0, registerPersonalities_1.default)(game);
-    game.rules.register(...(0, exports.personalityRules)(game.traits, game.rules, game.extension(Personality_1.personalities)));
+    game.rules.register(...(0, exports.personalityRules)(game.traits, game.rules, game.extension(Personality_1.personalities), (player) => game.cities.getByPlayer(player).length));
 };
 exports.register = register;
 exports.default = exports.register;

@@ -115,14 +115,19 @@ const gradesByAdvance = new Map<typeof Advance, [number, number]>(
 
 const productiveAndClean = [Recycling, NuclearPower] as (typeof Advance)[];
 
+// The cities a bold leader with a place of its own has before it leaves them lightly guarded.
+const BOLD_CITIES = 3;
+
 /**
  * The rules for the leaders' traits in `traitRegistry`. `ruleRegistry`, the game's rules, says which build items are
- *  military units, by their unit traits; without it, by their classes.
+ *  military units, by their unit traits; without it, by their classes. `cityCount` says how many cities a player has;
+ *  without it, every player counts as having plenty.
  */
 export const personalityRules = (
   traitRegistry: TraitRegistry,
   ruleRegistry?: RuleRegistry,
-  personalityRegistry?: PersonalityRegistry
+  personalityRegistry?: PersonalityRegistry,
+  cityCount: (player: Player) => number = () => Infinity
 ): Rule[] => {
   const has = <C extends [Player, ...any[]]>(TraitType: typeof Trait) =>
       standsWith<C>(traitRegistry, TraitType, undefined, personalityRegistry),
@@ -158,6 +163,12 @@ export const personalityRules = (
     settling = (player: Player): number => place(player, SettlingScale),
     seafaring = (player: Player): number => place(player, SeafaringScale),
     boldness = (player: Player): number => place(player, BoldnessScale),
+    // Whether `player` is bold by a place of its own, on boldness or on the aggression it follows, with too few cities
+    //  to risk one.
+    boldTooSoon = (player: Player): boolean =>
+      (ownPlace(player, BoldnessScale, personalityRegistry) ??
+        ownPlace(player, AggressionScale, personalityRegistry) ??
+        0) > 0 && cityCount(player) < BOLD_CITIES,
     // The army's scale runs the other way from Ideology; `0 -` so that the middle is 0, not −0.
     peaceable = (player: Player): number => 0 - place(player, ArmyScale),
     // How much units that fight weigh in what its cities build: as far again, too, for a place of its own.
@@ -357,10 +368,12 @@ export const personalityRules = (
     ),
 
     // The home guard: a cautious leader keeps half as many defenders again in its cities, and a bold one half as many,
-    //  with the rest free to fight (civ-clone/web-renderer#2361).
+    //  with the rest free to fight (civ-clone/web-renderer#2361). A bold one with a place of its own keeps up to twice as
+    //  many until it has three cities: with one Warrior in its only city and the rest out fighting, it was often wiped
+    //  out before turn 120.
     new HomeGuard(
       new Effect((player: Player): number =>
-        between(boldness(player), 1.5, 1, 0.5)
+        between(boldness(player), 1.5, 1, boldTooSoon(player) ? 2 : 0.5)
       )
     ),
 
@@ -426,7 +439,12 @@ export const register = (game: Game): void => {
   registerPersonalities(game);
 
   game.rules.register(
-    ...personalityRules(game.traits, game.rules, game.extension(personalities))
+    ...personalityRules(
+      game.traits,
+      game.rules,
+      game.extension(personalities),
+      (player: Player): number => game.cities.getByPlayer(player).length
+    )
   );
 };
 

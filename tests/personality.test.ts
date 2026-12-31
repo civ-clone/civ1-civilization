@@ -248,6 +248,55 @@ describe('Civ1 personalities', (): void => {
     ]);
   });
 
+  it('guards its first cities well, for a bold leader with a place of its own', (): void => {
+    const personalityRegistry = new PersonalityRegistry(),
+      rules = new RuleRegistry();
+    let cities = 1;
+
+    rules.register(
+      ...personalityRules(
+        traitRegistry,
+        undefined,
+        personalityRegistry,
+        () => cities
+      )
+    );
+
+    const guardAt = (count: number, player: Player): number => {
+      cities = count;
+
+      return product(rules, HomeGuard, player);
+    };
+
+    [AggressionScale, BoldnessScale].forEach((ScaleType): void => {
+      const player = playerFor(ElizabethI),
+        personality = personalityRegistry.forPlayer(player);
+
+      personality.setPlace(ScaleType, 1);
+      expect([0, 1, 2, 3, 9].map((count) => guardAt(count, player))).eql([
+        2, 2, 2, 0.5, 0.5,
+      ]);
+
+      personality.setPlace(ScaleType, 0.5);
+      expect([2, 3].map((count) => guardAt(count, player))).eql([1.5, 0.75]);
+
+      // A cautious one guards them as well however many it has.
+      personality.setPlace(ScaleType, -1);
+      expect([2, 3].map((count) => guardAt(count, player))).eql([1.5, 1.5]);
+    });
+
+    // Boldness of its own comes before aggression.
+    const cautious = playerFor(ElizabethI);
+
+    personalityRegistry.forPlayer(cautious).setPlace(AggressionScale, 1);
+    personalityRegistry.forPlayer(cautious).setPlace(BoldnessScale, -1);
+    expect(guardAt(1, cautious)).equal(1.5);
+
+    // The original leaders are as they were.
+    expect(guardAt(1, genghisKhan)).equal(0.5);
+    expect(guardAt(1, gandhi)).equal(1.5);
+  });
+
   // Every leader's Mood, Policy and Ideology (−1, 0 or 1), as book Table 7-1 (p249) and OpenCivOne's `nationTypes`
   //  give them, read back from the rules.
   (
