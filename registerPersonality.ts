@@ -175,7 +175,15 @@ export const personalityRules = (
   return [
     // Rates: science is Ideology + (10 − luxuries) / 2, and starts at Ideology + 3 (`Segment_1ade.cs` `F0_1ade_0006`,
     //  `StartGameMenu.cs` ~L555).
-    new ScienceBias(new Effect((player: Player): number => learning(player))),
+    //  A place of its own on learning leans twice as far, as in Civ2: a tenth of its trade either way hardly showed over
+    //  a whole game (civ-clone/web-renderer#2361).
+    new ScienceBias(
+      new Effect((player: Player): number => {
+        const own = ownPlace(player, LearningScale, personalityRegistry);
+
+        return own === null ? learning(player) : own * 2;
+      })
+    ),
 
     // The Republic: each attacking unit away from its city counts 7 − Ideology against it, 5 − Ideology with a
     //  Marketplace (`CityWorker.cs` ~L1978).
@@ -237,8 +245,8 @@ export const personalityRules = (
     //  Military units are weighed the other way, (3 − Ideology) / 3, which v474.05 doesn't do: its scores sit close
     //  together, but here a unit a computer player needs outscores any improvement it doesn't by far more than 4/3,
     //  so the lean only showed once units leant too (civ-clone/web-renderer#378). Diplomats and Caravans
-    //  aren't scaled, nor are Settlers (`Expansion`), except for a leader with a place of its own on building. See
-    //  `improving`, `founding` and `fighting` for such places.
+    //  aren't scaled, nor are Settlers (`Expansion`), except for a leader with a place of its own on building or
+    //  learning. See `improving`, `founding` and `fighting` for such places on building and the army.
     new BuildWeight(
       new Effect((player: Player, item: object): number =>
         isImprovement(item)
@@ -302,6 +310,21 @@ export const personalityRules = (
     new BuildWeight(
       new Effect((player: Player, item: object): number =>
         forScience.includes(item) ? between(learning(player), 0.5, 1, 2) : 1
+      )
+    ),
+
+    // But not at the cost of its cities: with a place of its own, a scholar's Settlers count for as much more, so that a
+    //  Library doesn't come before the next city (civ-clone/web-renderer#2361).
+    new BuildWeight(
+      new Effect((player: Player, item: object): number =>
+        isWorker(item, ruleRegistry)
+          ? between(
+              ownPlace(player, LearningScale, personalityRegistry) ?? 0,
+              1,
+              1,
+              2
+            )
+          : 1
       )
     ),
 

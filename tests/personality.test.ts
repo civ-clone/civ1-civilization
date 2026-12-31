@@ -544,6 +544,22 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
     personalityRegistry.unregister(personality);
   });
 
+  it('multiplies what learning and building add to its Settlers, as to its Libraries', (): void => {
+    const player = playerFor(GenghisKhan),
+      personality = personalityRegistry.forPlayer(player);
+
+    personality.setPlace(LearningScale, 1);
+    personality.setPlace(BuildingScale, 1);
+
+    expect(
+      [Library, Settlers, Temple].map((item): number =>
+        product(own, BuildWeight, player, item)
+      )
+    ).eql([4, 4, 2]);
+
+    personalityRegistry.unregister(personality);
+  });
+
   it('moves one behaviour alone by a place on its own scale', (): void => {
     const player = playerFor(GenghisKhan),
       personality = personalityRegistry.forPlayer(player);
@@ -551,7 +567,25 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
     // Scholarly, and Militaristic in everything else.
     personality.setPlace(LearningScale, 1);
 
+    // Twice as far as the original's scholars lean, and its Settlers wanted for as much more as its Libraries.
+    expect(sum(own, ScienceBias, player)).equal(2);
+    expect(product(own, BuildWeight, player, Settlers)).equal(
+      2 * product(own, BuildWeight, genghisKhan, Settlers)
+    );
+    personality.setPlace(LearningScale, -1);
+    expect(sum(own, ScienceBias, player)).equal(-2);
+    expect(product(own, BuildWeight, player, Settlers)).equal(
+      product(own, BuildWeight, genghisKhan, Settlers)
+    );
+
+    // Between the steps, too.
+    personality.setPlace(LearningScale, 0.5);
     expect(sum(own, ScienceBias, player)).equal(1);
+    expect(product(own, BuildWeight, player, Settlers)).equal(
+      1.5 * product(own, BuildWeight, genghisKhan, Settlers)
+    );
+
+    personality.setPlace(LearningScale, 1);
     expect(sum(own, AdvanceGrade, player, Gunpowder)).not.equal(
       sum(own, AdvanceGrade, genghisKhan, Gunpowder)
     );
