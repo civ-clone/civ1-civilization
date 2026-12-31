@@ -6,6 +6,7 @@ import {
   BoldnessScale,
   BuildingScale,
   LearningScale,
+  SeafaringScale,
   StewardshipScale,
   WarWearinessScale,
 } from '@civ-clone/base-leader-personality/Scales';
@@ -61,6 +62,7 @@ import { isMilitary, personalityRules } from '../registerPersonality';
 import { personalityRules as personalityRulesByTrait } from './lib/personalityByTrait';
 import ArmySize from '@civ-clone/base-leader-personality/Rules/Player/ArmySize';
 import OverseasReach from '@civ-clone/base-leader-personality/Rules/Player/OverseasReach';
+import OverseasRoom from '@civ-clone/base-leader-personality/Rules/Player/OverseasRoom';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
 import HomeGuard from '@civ-clone/base-leader-personality/Rules/Player/HomeGuard';
 import MarchCaution from '@civ-clone/base-leader-personality/Rules/Player/MarchCaution';
@@ -325,6 +327,7 @@ describe('Civ1 personalities, by place against by trait', (): void => {
       sum(rules, MilitaryUnhappinessTolerance, player),
       product(rules, Expansion, player),
       sum(rules, OverseasSettlers, player),
+      sum(rules, OverseasRoom, player),
       product(rules, AttackConfidence, player, genghisKhan),
       product(rules, ArmySize, player, null),
       product(rules, ArmySize, player, gandhi),
@@ -488,6 +491,24 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
 
     personalityRegistry.unregister(personality);
   });
+  it('sends founders overseas with room left at home only for a place of its own on seafaring', (): void => {
+    // Expansionist, so it follows Development until it's set apart.
+    const player = playerFor(GenghisKhan),
+      personality = personalityRegistry.forPlayer(player),
+      room = (): number => sum(own, OverseasRoom, player);
+
+    personality.setPlace(DevelopmentScale, 1);
+    expect(room()).equal(0);
+
+    personality.setPlace(SeafaringScale, 0.4);
+    expect(room()).closeTo(40, 1e-9);
+
+    personality.setPlace(SeafaringScale, -1);
+    expect(room()).equal(0);
+
+    personalityRegistry.unregister(personality);
+  });
+
   it('weighs improvements and Settlers by the building scale, and units by the army one', (): void => {
     const player = playerFor(GenghisKhan),
       personality = personalityRegistry.forPlayer(player),

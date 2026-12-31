@@ -36,6 +36,7 @@ import Advance from '@civ-clone/core-science/Advance';
 import AdvanceGrade from '@civ-clone/base-leader-personality/Rules/Player/AdvanceGrade';
 import ArmySize from '@civ-clone/base-leader-personality/Rules/Player/ArmySize';
 import OverseasReach from '@civ-clone/base-leader-personality/Rules/Player/OverseasReach';
+import OverseasRoom from '@civ-clone/base-leader-personality/Rules/Player/OverseasRoom';
 import OverseasSettlers from '@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers';
 import SeaAmbition from '@civ-clone/base-leader-personality/Rules/Player/SeaAmbition';
 import AttackConfidence from '@civ-clone/base-leader-personality/Rules/Player/AttackConfidence';
@@ -280,6 +281,19 @@ export const personalityRules = (
     new OverseasSettlers(
       new Effect((player: Player): number =>
         between(seafaring(player), 0, 0, 0.5)
+      )
+    ),
+
+    // One given a place of its own on Seafaring sends them while there's still room at home, as Civ1's continents seldom
+    //  fill up in a whole game (civ-clone/web-renderer#2361). The original leaders wait, as before.
+    new OverseasRoom(
+      new Effect((player: Player): number =>
+        between(
+          ownPlace(player, SeafaringScale, personalityRegistry) ?? 0,
+          0,
+          0,
+          100
+        )
       )
     ),
 
