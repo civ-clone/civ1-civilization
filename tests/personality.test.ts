@@ -542,6 +542,18 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
     );
     expect(product(own, ArmySize, player, gandhi)).equal(2);
 
+    [
+      [-0.5, 0.75],
+      [0, 1],
+      [0.5, 1.5],
+    ].forEach(([place, size]) => {
+      personality.setPlace(ArmyScale, place);
+      expect(product(own, ArmySize, player, null)).equal(size);
+      expect(product(own, ArmySize, player, gandhi)).equal(size);
+    });
+
+    personality.setPlace(ArmyScale, 1);
+
     // A small army and little faith in it, whatever its leader's.
     personality.setPlace(ArmyScale, -1);
     personality.setPlace(BoldnessScale, -1);
