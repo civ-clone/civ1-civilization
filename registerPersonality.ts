@@ -98,6 +98,13 @@ export const isMilitary = (
     : !hasTrait(item as typeof Unit, Terraforms, ruleRegistry) &&
       !hasTrait(item as typeof Unit, NonCombatant, ruleRegistry));
 
+// Settlers, Civilization's only worker and its only founder of cities, told as `isMilitary` does.
+const isWorker = (item: object, ruleRegistry?: RuleRegistry): boolean =>
+  Object.prototype.isPrototypeOf.call(Unit, item) &&
+  (ruleRegistry === undefined
+    ? Object.prototype.isPrototypeOf.call(Worker, item)
+    : hasTrait(item as typeof Unit, Terraforms, ruleRegistry));
+
 const gradesByAdvance = new Map<typeof Advance, [number, number]>(
   advanceGrades.map(([AdvanceType, base, ideology]) => [
     AdvanceType,
@@ -128,7 +135,21 @@ export const personalityRules = (
     //  it (base-leader-personality's `Scales`): the original's leaders, and a player moved only on the three, get
     //  the same numbers as before, to the last bit.
     learning = (player: Player): number => place(player, LearningScale),
-    building = (player: Player): number => place(player, BuildingScale),
+    // How much improvements weigh in what its cities build. A place of its own leans further, and leaves units that fight
+    //  to its militarism, so that a builder's improvements don't come at its army's expense (civ-clone/web-renderer#2361).
+    improving = (player: Player): number => {
+      const own = ownPlace(player, BuildingScale, personalityRegistry);
+
+      return own === null
+        ? (place(player, BuildingScale) + 3) / 3
+        : between(own, 0.5, 1, 2);
+    },
+    // Settlers count for as much more or less as improvements do, for a leader with a place of its own: otherwise a
+    //  builder's come after its improvements, and it ends with fewer cities to build them in (civ-clone/web-renderer#2361).
+    founding = (player: Player): number =>
+      ownPlace(player, BuildingScale, personalityRegistry) === null
+        ? 1
+        : improving(player),
     // War weariness runs the other way from what its rule asks, how much a leader tolerates; `0 -` as below.
     tolerance = (player: Player): number =>
       0 - place(player, WarWearinessScale),
@@ -205,14 +226,17 @@ export const personalityRules = (
     //  the lowest, so a Civilized leader favours them by 4/3 and a Militaristic one by 2/3. Wonders aren't scaled.
     //  Military units are weighed the other way, (3 − Ideology) / 3, which v474.05 doesn't do: its scores sit close
     //  together, but here a unit a computer player needs outscores any improvement it doesn't by far more than 4/3,
-    //  so the lean only showed once units leant too (civ-clone/web-renderer#378). Settlers (`Expansion`), Diplomats
-    //  and Caravans aren't scaled.
+    //  so the lean only showed once units leant too (civ-clone/web-renderer#378). Diplomats and Caravans
+    //  aren't scaled, nor are Settlers (`Expansion`), except for a leader with a place of its own on building: see
+    //  `improving` and `founding`.
     new BuildWeight(
       new Effect((player: Player, item: object): number =>
         isImprovement(item)
-          ? (building(player) + 3) / 3
+          ? improving(player)
           : isMilitary(item, ruleRegistry)
-          ? (3 - building(player)) / 3
+          ? (3 - ideology(player)) / 3
+          : isWorker(item, ruleRegistry)
+          ? founding(player)
           : 1
       )
     ),

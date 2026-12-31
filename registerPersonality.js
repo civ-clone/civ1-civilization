@@ -59,6 +59,11 @@ const isMilitary = (item, ruleRegistry) => Object.prototype.isPrototypeOf.call(U
         : !(0, traits_1.hasTrait)(item, Terraforms_1.default, ruleRegistry) &&
             !(0, traits_1.hasTrait)(item, NonCombatant_1.default, ruleRegistry));
 exports.isMilitary = isMilitary;
+// Settlers, Civilization's only worker and its only founder of cities, told as `isMilitary` does.
+const isWorker = (item, ruleRegistry) => Object.prototype.isPrototypeOf.call(Unit_1.default, item) &&
+    (ruleRegistry === undefined
+        ? Object.prototype.isPrototypeOf.call(Worker_1.default, item)
+        : (0, traits_1.hasTrait)(item, Terraforms_1.default, ruleRegistry));
 const gradesByAdvance = new Map(AdvanceGrades_1.default.map(([AdvanceType, base, ideology]) => [
     AdvanceType,
     [base, ideology],
@@ -77,7 +82,20 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
     // Each behaviour goes by a scale of its own, which follows one of those three until a player is given a place on
     //  it (base-leader-personality's `Scales`): the original's leaders, and a player moved only on the three, get
     //  the same numbers as before, to the last bit.
-    learning = (player) => place(player, Scales_1.LearningScale), building = (player) => place(player, Scales_1.BuildingScale), 
+    learning = (player) => place(player, Scales_1.LearningScale), 
+    // How much improvements weigh in what its cities build. A place of its own leans further, and leaves units that fight
+    //  to its militarism, so that a builder's improvements don't come at its army's expense (civ-clone/web-renderer#2361).
+    improving = (player) => {
+        const own = (0, playerPlace_1.ownPlace)(player, Scales_1.BuildingScale, personalityRegistry);
+        return own === null
+            ? (place(player, Scales_1.BuildingScale) + 3) / 3
+            : (0, byPlace_1.default)(own, 0.5, 1, 2);
+    }, 
+    // Settlers count for as much more or less as improvements do, for a leader with a place of its own: otherwise a
+    //  builder's come after its improvements, and it ends with fewer cities to build them in (civ-clone/web-renderer#2361).
+    founding = (player) => (0, playerPlace_1.ownPlace)(player, Scales_1.BuildingScale, personalityRegistry) === null
+        ? 1
+        : improving(player), 
     // War weariness runs the other way from what its rule asks, how much a leader tolerates; `0 -` as below.
     tolerance = (player) => 0 - place(player, Scales_1.WarWearinessScale), settling = (player) => place(player, Scales_1.SettlingScale), seafaring = (player) => place(player, Scales_1.SeafaringScale), boldness = (player) => place(player, Scales_1.BoldnessScale), 
     // The army's scale runs the other way from Ideology; `0 -` so that the middle is 0, not −0.
@@ -127,13 +145,16 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         //  the lowest, so a Civilized leader favours them by 4/3 and a Militaristic one by 2/3. Wonders aren't scaled.
         //  Military units are weighed the other way, (3 − Ideology) / 3, which v474.05 doesn't do: its scores sit close
         //  together, but here a unit a computer player needs outscores any improvement it doesn't by far more than 4/3,
-        //  so the lean only showed once units leant too (civ-clone/web-renderer#378). Settlers (`Expansion`), Diplomats
-        //  and Caravans aren't scaled.
+        //  so the lean only showed once units leant too (civ-clone/web-renderer#378). Diplomats and Caravans
+        //  aren't scaled, nor are Settlers (`Expansion`), except for a leader with a place of its own on building: see
+        //  `improving` and `founding`.
         new BuildWeight_1.default(new Effect_1.default((player, item) => isImprovement(item)
-            ? (building(player) + 3) / 3
+            ? improving(player)
             : (0, exports.isMilitary)(item, ruleRegistry)
-                ? (3 - building(player)) / 3
-                : 1)),
+                ? (3 - ideology(player)) / 3
+                : isWorker(item, ruleRegistry)
+                    ? founding(player)
+                    : 1)),
         // Research: v474.05 grades each advance `base` + Ideology × `ideology` (`AdvanceGrades`).
         new AdvanceGrade_1.default(new Effect_1.default((player, AdvanceType) => { var _a, _b; return (_b = (_a = gradesByAdvance.get(AdvanceType)) === null || _a === void 0 ? void 0 : _a[0]) !== null && _b !== void 0 ? _b : 0; })),
         new AdvanceGrade_1.default(new Effect_1.default((player, AdvanceType) => { var _a, _b; return learning(player) * ((_b = (_a = gradesByAdvance.get(AdvanceType)) === null || _a === void 0 ? void 0 : _a[1]) !== null && _b !== void 0 ? _b : 0); })),
