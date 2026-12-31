@@ -98,6 +98,13 @@ export const isMilitary = (
     : !hasTrait(item as typeof Unit, Terraforms, ruleRegistry) &&
       !hasTrait(item as typeof Unit, NonCombatant, ruleRegistry));
 
+// Settlers, Civilization's only worker and its only founder of cities, told as `isMilitary` does.
+const isWorker = (item: object, ruleRegistry?: RuleRegistry): boolean =>
+  Object.prototype.isPrototypeOf.call(Unit, item) &&
+  (ruleRegistry === undefined
+    ? Object.prototype.isPrototypeOf.call(Worker, item)
+    : hasTrait(item as typeof Unit, Terraforms, ruleRegistry));
+
 const gradesByAdvance = new Map<typeof Advance, [number, number]>(
   advanceGrades.map(([AdvanceType, base, ideology]) => [
     AdvanceType,
@@ -138,6 +145,12 @@ export const personalityRules = (
         ? (place(player, BuildingScale) + 3) / 3
         : between(own, 0.5, 1, 2);
     },
+    // Settlers count for as much more or less as improvements do, for a leader with a place of its own: otherwise a
+    //  builder's come after its improvements, and it ends with fewer cities to build them in (civ-clone/web-renderer#2361).
+    founding = (player: Player): number =>
+      ownPlace(player, BuildingScale, personalityRegistry) === null
+        ? 1
+        : improving(player),
     // War weariness runs the other way from what its rule asks, how much a leader tolerates; `0 -` as below.
     tolerance = (player: Player): number =>
       0 - place(player, WarWearinessScale),
@@ -222,6 +235,8 @@ export const personalityRules = (
           ? improving(player)
           : isMilitary(item, ruleRegistry)
           ? (3 - peaceable(player)) / 3
+          : isWorker(item, ruleRegistry)
+          ? founding(player)
           : 1
       )
     ),

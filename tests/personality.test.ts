@@ -488,29 +488,29 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
 
     personalityRegistry.unregister(personality);
   });
-  it('weighs improvements by the building scale and units by the army one', (): void => {
+  it('weighs improvements and Settlers by the building scale, and units by the army one', (): void => {
     const player = playerFor(GenghisKhan),
       personality = personalityRegistry.forPlayer(player),
       weights = (): number[] =>
-        [Temple, Militia].map((item) =>
+        [Temple, Militia, Settlers].map((item) =>
           product(own, BuildWeight, player, item)
         );
 
     // Militaristic, so each follows that until it's set apart.
-    expect(weights()).eql([2 / 3, 4 / 3]);
+    expect(weights()).eql([2 / 3, 4 / 3, 1]);
 
     personality.setPlace(BuildingScale, 1);
-    expect(weights()).eql([2, 4 / 3]);
+    expect(weights()).eql([2, 4 / 3, 2]);
 
     personality.setPlace(BuildingScale, -1);
-    expect(weights()).eql([0.5, 4 / 3]);
+    expect(weights()).eql([0.5, 4 / 3, 0.5]);
 
     personality.setPlace(ArmyScale, -1);
-    expect(weights()).eql([0.5, 2 / 3]);
+    expect(weights()).eql([0.5, 2 / 3, 0.5]);
 
     personality.setPlace(BuildingScale, 0);
     personality.setPlace(ArmyScale, 0);
-    expect(weights()).eql([1, 1]);
+    expect(weights()).eql([1, 1, 1]);
 
     personalityRegistry.unregister(personality);
   });

@@ -59,6 +59,11 @@ const isMilitary = (item, ruleRegistry) => Object.prototype.isPrototypeOf.call(U
         : !(0, traits_1.hasTrait)(item, Terraforms_1.default, ruleRegistry) &&
             !(0, traits_1.hasTrait)(item, NonCombatant_1.default, ruleRegistry));
 exports.isMilitary = isMilitary;
+// Settlers, Civilization's only worker and its only founder of cities, told as `isMilitary` does.
+const isWorker = (item, ruleRegistry) => Object.prototype.isPrototypeOf.call(Unit_1.default, item) &&
+    (ruleRegistry === undefined
+        ? Object.prototype.isPrototypeOf.call(Worker_1.default, item)
+        : (0, traits_1.hasTrait)(item, Terraforms_1.default, ruleRegistry));
 const gradesByAdvance = new Map(AdvanceGrades_1.default.map(([AdvanceType, base, ideology]) => [
     AdvanceType,
     [base, ideology],
@@ -87,6 +92,11 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
             ? (place(player, Scales_1.BuildingScale) + 3) / 3
             : (0, byPlace_1.default)(own, 0.5, 1, 2);
     }, 
+    // Settlers count for as much more or less as improvements do, for a leader with a place of its own: otherwise a
+    //  builder's come after its improvements, and it ends with fewer cities to build them in (civ-clone/web-renderer#2361).
+    founding = (player) => (0, playerPlace_1.ownPlace)(player, Scales_1.BuildingScale, personalityRegistry) === null
+        ? 1
+        : improving(player), 
     // War weariness runs the other way from what its rule asks, how much a leader tolerates; `0 -` as below.
     tolerance = (player) => 0 - place(player, Scales_1.WarWearinessScale), settling = (player) => place(player, Scales_1.SettlingScale), seafaring = (player) => place(player, Scales_1.SeafaringScale), boldness = (player) => place(player, Scales_1.BoldnessScale), 
     // The army's scale runs the other way from Ideology; `0 -` so that the middle is 0, not −0.
@@ -142,7 +152,9 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
             ? improving(player)
             : (0, exports.isMilitary)(item, ruleRegistry)
                 ? (3 - peaceable(player)) / 3
-                : 1)),
+                : isWorker(item, ruleRegistry)
+                    ? founding(player)
+                    : 1)),
         // Research: v474.05 grades each advance `base` + Ideology × `ideology` (`AdvanceGrades`).
         new AdvanceGrade_1.default(new Effect_1.default((player, AdvanceType) => { var _a, _b; return (_b = (_a = gradesByAdvance.get(AdvanceType)) === null || _a === void 0 ? void 0 : _a[0]) !== null && _b !== void 0 ? _b : 0; })),
         new AdvanceGrade_1.default(new Effect_1.default((player, AdvanceType) => { var _a, _b; return learning(player) * ((_b = (_a = gradesByAdvance.get(AdvanceType)) === null || _a === void 0 ? void 0 : _a[1]) !== null && _b !== void 0 ? _b : 0); })),
