@@ -348,13 +348,19 @@ export const personalityRules = (
     // The army. v474.05 builds units by its continent's strategy, and personality only touches Settlers and
     //  improvements. Here Ideology also sizes the army by the situation (civ-clone/web-renderer#424): a Militaristic
     //  leader keeps twice the attackers while it has a weaker rival in reach, and a Civilized leader half as many while
-    //  it has none.
+    //  it has none. A leader with a place of its own keeps the army that says, half to twice as many, rival or none.
     new ArmySize(
-      new Effect((player: Player, rival: Player | null): number =>
-        rival === null
+      new Effect((player: Player, rival: Player | null): number => {
+        const own = ownPlace(player, ArmyScale, personalityRegistry);
+
+        if (own !== null) {
+          return between(own, 0.5, 1, 2);
+        }
+
+        return rival === null
           ? between(peaceable(player), 1, 1, 0.5)
-          : between(peaceable(player), 2, 1, 1)
-      )
+          : between(peaceable(player), 2, 1, 1);
+      })
     ),
 
     // Pollution. v474.05's AI cleans up pollution it finds under a worker (`AIEngine.cs` ~L1330), whatever the leader.

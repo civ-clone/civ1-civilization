@@ -205,10 +205,16 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         // The army. v474.05 builds units by its continent's strategy, and personality only touches Settlers and
         //  improvements. Here Ideology also sizes the army by the situation (civ-clone/web-renderer#424): a Militaristic
         //  leader keeps twice the attackers while it has a weaker rival in reach, and a Civilized leader half as many while
-        //  it has none.
-        new ArmySize_1.default(new Effect_1.default((player, rival) => rival === null
-            ? (0, byPlace_1.default)(peaceable(player), 1, 1, 0.5)
-            : (0, byPlace_1.default)(peaceable(player), 2, 1, 1))),
+        //  it has none. A leader with a place of its own keeps the army that says, half to twice as many, rival or none.
+        new ArmySize_1.default(new Effect_1.default((player, rival) => {
+            const own = (0, playerPlace_1.ownPlace)(player, Scales_1.ArmyScale, personalityRegistry);
+            if (own !== null) {
+                return (0, byPlace_1.default)(own, 0.5, 1, 2);
+            }
+            return rival === null
+                ? (0, byPlace_1.default)(peaceable(player), 1, 1, 0.5)
+                : (0, byPlace_1.default)(peaceable(player), 2, 1, 1);
+        })),
         // Pollution. v474.05's AI cleans up pollution it finds under a worker (`AIEngine.cs` ~L1330), whatever the leader.
         //  Here the leader decides how keen it is (civ-clone/web-renderer#366): Civilized leaders by 1.5 and Friendly ones
         //  by 1.25, Militaristic and Aggressive ones by 0.75.

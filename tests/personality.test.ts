@@ -547,8 +547,13 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
     personality.setPlace(BoldnessScale, -1);
 
     expect(product(own, ArmySize, player, null)).equal(0.5);
-    expect(product(own, ArmySize, player, gandhi)).equal(1);
+    expect(product(own, ArmySize, player, gandhi)).equal(0.5);
     expect(product(own, AttackConfidence, player, gandhi)).equal(0.9);
+
+    personality.setPlace(ArmyScale, 1);
+
+    expect(product(own, ArmySize, player, null)).equal(2);
+    expect(product(own, ArmySize, player, gandhi)).equal(2);
 
     personalityRegistry.unregister(personality);
   });
