@@ -153,8 +153,9 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         //  the lowest, so a Civilized leader favours them by 4/3 and a Militaristic one by 2/3. Wonders aren't scaled.
         //  Military units are weighed the other way, (3 − Ideology) / 3, which v474.05 doesn't do: its scores sit close
         //  together, but here a unit a computer player needs outscores any improvement it doesn't by far more than 4/3,
-        //  so the lean only showed once units leant too (civ-clone/web-renderer#378). Settlers (`Expansion`), Diplomats
-        //  and Caravans aren't scaled.
+        //  so the lean only showed once units leant too (civ-clone/web-renderer#378). Diplomats and Caravans
+        //  aren't scaled, nor are Settlers (`Expansion`), except for a leader with a place of its own on building. See
+        //  `improving`, `founding` and `fighting` for such places.
         new BuildWeight_1.default(new Effect_1.default((player, item) => isImprovement(item)
             ? improving(player)
             : (0, exports.isMilitary)(item, ruleRegistry)
