@@ -15,6 +15,7 @@ const Advances_1 = require("@civ-clone/civ1-science/Advances");
 const AdvanceGrade_1 = require("@civ-clone/base-leader-personality/Rules/Player/AdvanceGrade");
 const ArmySize_1 = require("@civ-clone/base-leader-personality/Rules/Player/ArmySize");
 const OverseasReach_1 = require("@civ-clone/base-leader-personality/Rules/Player/OverseasReach");
+const OverseasRoom_1 = require("@civ-clone/base-leader-personality/Rules/Player/OverseasRoom");
 const OverseasSettlers_1 = require("@civ-clone/base-leader-personality/Rules/Player/OverseasSettlers");
 const SeaAmbition_1 = require("@civ-clone/base-leader-personality/Rules/Player/SeaAmbition");
 const AttackConfidence_1 = require("@civ-clone/base-leader-personality/Rules/Player/AttackConfidence");
@@ -113,7 +114,12 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
     return [
         // Rates: science is Ideology + (10 − luxuries) / 2, and starts at Ideology + 3 (`Segment_1ade.cs` `F0_1ade_0006`,
         //  `StartGameMenu.cs` ~L555).
-        new ScienceBias_1.default(new Effect_1.default((player) => learning(player))),
+        //  A place of its own on learning leans twice as far, as in Civ2: a tenth of its trade either way hardly showed over
+        //  a whole game (civ-clone/web-renderer#2361).
+        new ScienceBias_1.default(new Effect_1.default((player) => {
+            const own = (0, playerPlace_1.ownPlace)(player, Scales_1.LearningScale, personalityRegistry);
+            return own === null ? learning(player) : own * 2;
+        })),
         // The Republic: each attacking unit away from its city counts 7 − Ideology against it, 5 − Ideology with a
         //  Marketplace (`CityWorker.cs` ~L1978).
         new MilitaryUnhappinessTolerance_1.default(new Effect_1.default((player) => tolerance(player))),
@@ -154,8 +160,8 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         //  Military units are weighed the other way, (3 − Ideology) / 3, which v474.05 doesn't do: its scores sit close
         //  together, but here a unit a computer player needs outscores any improvement it doesn't by far more than 4/3,
         //  so the lean only showed once units leant too (civ-clone/web-renderer#378). Diplomats and Caravans
-        //  aren't scaled, nor are Settlers (`Expansion`), except for a leader with a place of its own on building. See
-        //  `improving`, `founding` and `fighting` for such places.
+        //  aren't scaled, nor are Settlers (`Expansion`), except for a leader with a place of its own on building or
+        //  learning. See `improving`, `founding` and `fighting` for such places on building and the army.
         new BuildWeight_1.default(new Effect_1.default((player, item) => isImprovement(item)
             ? improving(player)
             : (0, exports.isMilitary)(item, ruleRegistry)
@@ -175,9 +181,23 @@ const personalityRules = (traitRegistry, ruleRegistry, personalityRegistry) => {
         //  (civ-clone/web-renderer#374, Dom); the others, like everyone else's, go once it's full.
         //  A leader part of the way to Expansionist sends that part of the half.
         new OverseasSettlers_1.default(new Effect_1.default((player) => (0, byPlace_1.default)(seafaring(player), 0, 0, 0.5))),
+        // One given a place of its own on Seafaring sends them while there's still room at home, as Civ1's continents seldom
+        //  fill up in a whole game (civ-clone/web-renderer#2361). The original leaders wait, as before.
+        new OverseasRoom_1.default(new Effect_1.default((player) => {
+            var _a;
+            return (0, byPlace_1.default)((_a = (0, playerPlace_1.ownPlace)(player, Scales_1.SeafaringScale, personalityRegistry)) !== null && _a !== void 0 ? _a : 0, 0, 0, 100);
+        })),
         // Learning also shows in what cities build first: what makes science counts for twice as much to a scholarly leader,
         //  and half as much to one who cares little for it (civ-clone/web-renderer#2361).
         new BuildWeight_1.default(new Effect_1.default((player, item) => forScience.includes(item) ? (0, byPlace_1.default)(learning(player), 0.5, 1, 2) : 1)),
+        // But not at the cost of its cities: with a place of its own, a scholar's Settlers count for as much more, so that a
+        //  Library doesn't come before the next city (civ-clone/web-renderer#2361).
+        new BuildWeight_1.default(new Effect_1.default((player, item) => {
+            var _a;
+            return isWorker(item, ruleRegistry)
+                ? (0, byPlace_1.default)((_a = (0, playerPlace_1.ownPlace)(player, Scales_1.LearningScale, personalityRegistry)) !== null && _a !== void 0 ? _a : 0, 1, 1, 2)
+                : 1;
+        })),
         // War weariness (civ-clone/web-renderer#2361): a leader placed above the middle of its scale has fewer attackers out
         //  at once, at its end one for each eight cities. Only one given a place of its own: the original's weary leaders
         //  are its Militaristic ones, who mind no more than which government suits them.
