@@ -506,7 +506,10 @@ describe('Civ1 personalities, for a player with places of their own', (): void =
     expect(weights()).eql([0.5, 4 / 3, 0.5]);
 
     personality.setPlace(ArmyScale, -1);
-    expect(weights()).eql([0.5, 2 / 3, 0.5]);
+    expect(weights()).eql([0.5, 0.5, 0.5]);
+
+    personality.setPlace(ArmyScale, 1);
+    expect(weights()).eql([0.5, 2, 0.5]);
 
     personality.setPlace(BuildingScale, 0);
     personality.setPlace(ArmyScale, 0);

@@ -159,6 +159,14 @@ export const personalityRules = (
     boldness = (player: Player): number => place(player, BoldnessScale),
     // The army's scale runs the other way from Ideology; `0 -` so that the middle is 0, not −0.
     peaceable = (player: Player): number => 0 - place(player, ArmyScale),
+    // How much units that fight weigh in what its cities build: as far again, too, for a place of its own.
+    fighting = (player: Player): number => {
+      const own = ownPlace(player, ArmyScale, personalityRegistry);
+
+      return own === null
+        ? (3 - peaceable(player)) / 3
+        : between(own, 0.5, 1, 2);
+    },
     // Pollution goes by two scales at once, which one place can't stand for exactly: a player's own, or `null`.
     stewardship = (player: Player): number | null =>
       ownPlace(player, StewardshipScale, personalityRegistry);
@@ -234,7 +242,7 @@ export const personalityRules = (
         isImprovement(item)
           ? improving(player)
           : isMilitary(item, ruleRegistry)
-          ? (3 - peaceable(player)) / 3
+          ? fighting(player)
           : isWorker(item, ruleRegistry)
           ? founding(player)
           : 1
